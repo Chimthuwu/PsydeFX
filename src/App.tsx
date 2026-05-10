@@ -115,8 +115,6 @@ export default function App() {
           canvas.height = fittedHeight * dpr;
           canvas.style.width = `${fittedWidth}px`;
           canvas.style.height = `${fittedHeight}px`;
-
-          fxProcessor.resize(fittedWidth * dpr, fittedHeight * dpr);
         }
       }
     });
@@ -158,6 +156,7 @@ export default function App() {
       const resultCanvas = fxProcessor.process(params, elapsed);
       const ctx = canvasRef.current.getContext('2d');
       if (ctx) {
+        ctx.imageSmoothingEnabled = false;
         const { width, height } = canvasRef.current;
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(resultCanvas, 0, 0, width, height);

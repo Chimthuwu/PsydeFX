@@ -63,12 +63,16 @@ export class FXProcessor {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
+    this.ctx.imageSmoothingEnabled = false;
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCtx = this.offscreenCanvas.getContext('2d', { willReadFrequently: true })!;
+    this.offscreenCtx.imageSmoothingEnabled = false;
     this.warpCanvas = document.createElement('canvas');
     this.warpCtx = this.warpCanvas.getContext('2d')!;
+    this.warpCtx.imageSmoothingEnabled = false;
     this.prevCanvas = document.createElement('canvas');
     this.prevCtx = this.prevCanvas.getContext('2d')!;
+    this.prevCtx.imageSmoothingEnabled = false;
   }
 
   resize(width: number, height: number) {
