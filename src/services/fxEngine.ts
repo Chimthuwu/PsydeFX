@@ -215,6 +215,14 @@ export class FXProcessor {
       this.ctx.globalCompositeOperation = 'source-over';
     }
 
+    // 6. CRT Scanlines (Post-process)
+    if (params.vhsCodecQuality < 0.8) {
+       this.ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+       for (let y = 0; y < height; y += 4) {
+          this.ctx.fillRect(0, y, width, 1);
+       }
+    }
+
     // Save for next frame
     this.prevCtx.clearRect(0, 0, width, height);
     this.prevCtx.drawImage(this.canvas, 0, 0);

@@ -53,29 +53,69 @@ function EffectModule({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("border border-white/10 rounded-2xl p-4 transition-all", active ? "bg-[#1f1f1f] border-white/30" : "bg-black/20")}>
-      <div className="flex items-center gap-3">
-        <button 
-          onClick={onToggle}
-          className={cn("w-10 h-10 rounded-full flex items-center justify-center transition-all", active ? "bg-yellow-400 text-black shadow-[0_0_15px_rgba(250,204,21,0.5)]" : "bg-white/5 text-white")}
-        >
-          <Zap className={cn("w-5 h-5", active && "animate-pulse")} />
-        </button>
-        <div className="flex-1">
-          <div className="flex justify-between items-center">
-            <span className={cn("font-bold text-sm tracking-tight", active ? "text-white" : "text-white/50")}>{label}</span>
-            <button onClick={onExpand} className="text-[10px] text-white/30 uppercase tracking-widest">{expanded ? 'Close' : 'Edit'}</button>
+    <div className={cn(
+      "border rounded-2xl p-4 transition-all duration-300 relative overflow-hidden group", 
+      active 
+        ? "bg-[#1a1a1a] border-white/20 shadow-[0_4px_20px_rgba(0,0,0,0.4)]" 
+        : "bg-black/40 border-white/5 opacity-60 hover:opacity-100"
+    )}>
+      {active && <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-400/5 blur-3xl -mr-16 -mt-16 pointer-events-none" />}
+      
+      <div className="flex items-center gap-4 relative z-10">
+        <div className="flex flex-col items-center gap-1">
+          <button 
+            onClick={onToggle}
+            className={cn(
+              "w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-lg active:scale-90", 
+              active 
+                ? "bg-yellow-400 text-black shadow-[0_0_20px_rgba(250,204,21,0.3)]" 
+                : "bg-white/5 text-white/40 hover:bg-white/10"
+            )}
+          >
+            <Zap className={cn("w-6 h-6", active && "animate-pulse")} />
+          </button>
+          <span className="text-[8px] uppercase tracking-tighter font-black opacity-30">{active ? 'ON' : 'OFF'}</span>
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex justify-between items-start mb-2">
+            <h3 className={cn("font-black text-sm tracking-tight uppercase italic", active ? "text-white" : "text-white/30")}>
+              {label}
+            </h3>
+            <button 
+              onClick={onExpand} 
+              className="p-1 hover:bg-white/5 rounded-md transition-colors"
+            >
+              <Settings2 className={cn("w-3 h-3 transition-transform duration-500", expanded ? "rotate-90 text-yellow-400" : "text-white/20")} />
+            </button>
           </div>
-          <input 
-            type="range" 
-            min={0} max={1} step={0.05}
-            value={intensity}
-            onChange={(e) => onIntensityChange(parseFloat(e.target.value))}
-            className="w-full h-1 mt-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-yellow-400 focus:outline-none"
-          />
+          
+          <div className="relative h-6 flex items-center">
+            <input 
+              type="range" 
+              min={0} max={1} step={0.01}
+              value={intensity}
+              onChange={(e) => onIntensityChange(parseFloat(e.target.value))}
+              className="w-full h-1 bg-white/5 rounded-full appearance-none cursor-pointer accent-yellow-400 focus:outline-none"
+            />
+          </div>
         </div>
       </div>
-      {expanded && <div className="mt-4 pt-4 border-t border-white/10 space-y-4 animate-in fade-in slide-in-from-top-2">{children}</div>}
+
+      <AnimatePresence>
+        {expanded && (
+          <motion.div 
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-4 pt-4 border-t border-white/5 space-y-4">
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -115,6 +155,8 @@ export default function App() {
           canvas.height = fittedHeight * dpr;
           canvas.style.width = `${fittedWidth}px`;
           canvas.style.height = `${fittedHeight}px`;
+
+          fxProcessor.resize(fittedWidth * dpr, fittedHeight * dpr);
         }
       }
     });
@@ -218,56 +260,55 @@ export default function App() {
     <div className="flex flex-col md:flex-row h-screen bg-[#0a0a0a] text-white font-sans overflow-hidden">
       {/* Sidebar Controls */}
       <motion.aside 
-        initial={{ x: -300 }}
-        animate={{ x: showSettings ? 0 : -300 }}
+        initial={{ x: -384 }}
+        animate={{ x: showSettings ? 0 : -384 }}
         className={cn(
-          "w-full md:w-80 bg-[#141414] border-r border-white/10 flex flex-col z-20 absolute md:relative h-full transition-shadow duration-500",
+          "w-full md:w-96 bg-[#141414] border-r border-white/10 flex flex-col z-20 absolute md:relative h-full transition-shadow duration-500",
           showSettings ? "shadow-[20px_0_50px_rgba(0,0,0,0.5)]" : ""
         )}
       >
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Zap className="text-yellow-400 w-6 h-6" />
-            <h1 className="font-bold tracking-tight text-xl">VibeFX <span className="text-white/50">Studio</span></h1>
+        <div className="p-6 border-b border-white/10 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Zap className="text-yellow-400 w-6 h-6" />
+              <h1 className="font-bold tracking-tight text-xl">VibeFX <span className="text-white/50">Studio</span></h1>
+            </div>
+            <button onClick={() => setShowSettings(false)} className="md:hidden opacity-50 hover:opacity-100">
+              <XCircle />
+            </button>
           </div>
-          <button onClick={() => setShowSettings(false)} className="md:hidden opacity-50 hover:opacity-100">
-            <XCircle />
-          </button>
+          <div className="flex items-center justify-between px-3 py-2 bg-black/30 rounded-lg border border-white/5">
+             <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span className="text-[10px] font-mono text-green-400 tracking-widest uppercase">Engine Online</span>
+             </div>
+             <span className="text-[10px] font-mono text-white/40 tracking-widest uppercase">{image ? `${image.width}x${image.height}` : 'No Signal'}</span>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
-          {/* Status Bar */}
-          <section className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3">
-             <div className="flex justify-between items-center">
-                <span className="text-[9px] uppercase tracking-widest text-white/30 font-bold">Engine Status</span>
-                <span className="flex items-center gap-1.5 text-[9px] font-mono text-green-400">
-                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                   ONLINE
-                </span>
-             </div>
-             <div className="h-px bg-white/5" />
-             <div className="flex justify-between items-center">
-                <span className="text-[9px] uppercase tracking-widest text-white/30 font-bold">V-Buffer</span>
-                <span className="text-[9px] font-mono text-white/50">{image ? `${image.width}x${image.height}` : 'EMPTY'}</span>
-             </div>
-          </section>
-
-          {/* Preset Grid */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-10 custom-scrollbar">
+          {/* Quick Play Presets */}
           <section>
-            <label className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-4 block italic">Presets</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between mb-4">
+              <label className="text-[10px] uppercase font-black tracking-[0.2em] text-white/30">Quick Play</label>
+              <Sparkles className="w-3 h-3 text-yellow-400 opacity-50" />
+            </div>
+            <div className="flex gap-2 pb-2 overflow-x-auto snap-x no-scrollbar">
               {PRESETS.map(p => (
                 <button
                   key={p.id}
                   onClick={() => applyPreset(p.id)}
                   className={cn(
-                    "px-3 py-2 rounded-lg text-[11px] font-medium border text-left transition-all",
+                    "flex-none w-24 h-24 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all snap-start",
                     activePreset === p.id 
-                      ? "bg-white text-black border-white shadow-[0_0_15px_rgba(255,255,255,0.3)]" 
-                      : "bg-[#1a1a1a] border-white/10 text-white/60 hover:border-white/30"
+                      ? "bg-yellow-400 text-black border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.4)]" 
+                      : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/20"
                   )}
                 >
-                  {p.name}
+                  <div className={cn("p-2 rounded-xl", activePreset === p.id ? "bg-black/10" : "bg-white/5")}>
+                    <Zap className={cn("w-5 h-5", activePreset === p.id && "animate-pulse")} />
+                  </div>
+                  <span className="text-[9px] font-black uppercase tracking-tighter text-center px-1">{p.name}</span>
                 </button>
               ))}
             </div>
@@ -275,9 +316,15 @@ export default function App() {
 
           {/* Master Controls */}
           <section className="space-y-6">
-            <label className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-4 block italic">Engine Parameters</label>
+            <div className="flex items-center justify-between mb-4 mt-2">
+               <h2 className="text-xl font-black tracking-tighter uppercase italic">FX Rack</h2>
+               <div className="flex gap-1.5 px-2 py-1 bg-white/5 rounded-full border border-white/10 items-center">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                  <span className="text-[9px] uppercase font-black text-white/40 tracking-widest leading-none">Live</span>
+               </div>
+            </div>
             
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-4">
               <EffectModule 
                 label="Analog Glitch"
                 active={params.glitchAmount > 0}
@@ -287,11 +334,21 @@ export default function App() {
                 expanded={expandedId === 'glitch'}
                 onExpand={() => setExpandedId(expandedId === 'glitch' ? null : 'glitch')}
               >
-                 <span className="text-[10px] text-white/50 italic">Depth and speed controlled by master intensity</span>
+                 <div className="space-y-4">
+                    <span className="text-[10px] text-white/40 italic leading-relaxed block bg-white/5 p-3 rounded-xl border border-white/5">
+                      Destructive frame fragmentation based on signal noise. Intensity controls frequency and displacement depth.
+                    </span>
+                    <div className="flex items-center justify-between px-3 py-2 bg-black/20 rounded-lg border border-white/5">
+                       <span className="text-[10px] font-mono text-white/40 uppercase">Buffer State</span>
+                       <span className={cn("text-[10px] font-mono uppercase", params.glitchAmount > 0.7 ? "text-red-500" : "text-green-500")}>
+                          {params.glitchAmount > 0.7 ? 'UNSTABLE' : 'STABLE'}
+                       </span>
+                    </div>
+                 </div>
               </EffectModule>
 
               <EffectModule 
-                label="Spatial"
+                label="Spatial RGB"
                 active={params.chanShift > 0}
                 intensity={params.chanShift / 50}
                 onToggle={() => setParams({...params, chanShift: params.chanShift > 0 ? 0 : 25})}
@@ -299,7 +356,7 @@ export default function App() {
                 expanded={expandedId === 'spatial'}
                 onExpand={() => setExpandedId(expandedId === 'spatial' ? null : 'spatial')}
               >
-                <ControlSlider label="RGB Shift" value={params.chanShift} min={0} max={50} onChange={(v: number) => setParams({ ...params, chanShift: v })} suffix="px" />
+                <ControlSlider label="Shift Distance" value={params.chanShift} min={0} max={50} onChange={(v: number) => setParams({ ...params, chanShift: v })} suffix="px" />
               </EffectModule>
 
               <EffectModule 
@@ -311,14 +368,58 @@ export default function App() {
                 expanded={expandedId === 'vhs'}
                 onExpand={() => setExpandedId(expandedId === 'vhs' ? null : 'vhs')}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white/70 tracking-tight">Spectral Inversion</span>
-                  <Toggle active={params.invert} onChange={() => setParams({ ...params, invert: !params.invert })} />
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white/70 tracking-tight">Spectral Inversion</span>
+                    <Toggle active={params.invert} onChange={() => setParams({ ...params, invert: !params.invert })} />
+                  </div>
+                  <div className="flex gap-2">
+                    {[1, 0.75, 0.5, 0.25, 0.1].map(q => (
+                       <button 
+                        key={q}
+                        onClick={() => setParams({...params, vhsCodecQuality: q})}
+                        className={cn(
+                          "flex-1 py-2 text-[10px] font-bold rounded-lg border transition-all",
+                          params.vhsCodecQuality === q ? "bg-white text-black border-white" : "bg-white/5 border-white/5 text-white/40"
+                        )}
+                       >
+                         {Math.round(q * 100)}%
+                       </button>
+                    ))}
+                  </div>
                 </div>
               </EffectModule>
 
               <EffectModule 
-                label="Frame Bleed"
+                label="Liquid Dream"
+                active={params.warpType !== 'none'}
+                intensity={params.warpIntensity / 50}
+                onToggle={() => setParams({...params, warpType: params.warpType !== 'none' ? 'none' : 'ripple', warpIntensity: 25})}
+                onIntensityChange={(v) => setParams({...params, warpIntensity: v * 50})}
+                expanded={expandedId === 'warp'}
+                onExpand={() => setExpandedId(expandedId === 'warp' ? null : 'warp')}
+              >
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    {['none', 'ripple', 'bulge'].map(type => (
+                       <button 
+                        key={type}
+                        onClick={() => setParams({...params, warpType: type as any})}
+                        className={cn(
+                          "flex-1 py-2 text-[10px] font-bold rounded-xl border transition-all uppercase",
+                          params.warpType === type ? "bg-yellow-400 text-black border-yellow-400" : "bg-white/5 border-white/5 text-white/40"
+                        )}
+                       >
+                         {type}
+                       </button>
+                    ))}
+                  </div>
+                  <ControlSlider label="LFO Frequency" value={params.speed} min={0} max={5} step={0.1} onChange={(v: number) => setParams({ ...params, speed: v })} suffix="Hz" />
+                </div>
+              </EffectModule>
+
+              <EffectModule 
+                label="Bleed / Acid"
                 active={params.bleedIntensity > 0}
                 intensity={params.bleedIntensity}
                 onToggle={() => setParams({...params, bleedIntensity: params.bleedIntensity > 0 ? 0 : 0.5})}
@@ -326,11 +427,12 @@ export default function App() {
                 expanded={expandedId === 'bleed'}
                 onExpand={() => setExpandedId(expandedId === 'bleed' ? null : 'bleed')}
               >
-                <ControlSlider label="LFO Speed" value={params.speed} min={0} max={5} step={0.1} onChange={(v: number) => setParams({ ...params, speed: v })} suffix="Hz" />
-                <ControlSlider label="Hue Amplitude" value={params.hueShift} min={0} max={360} onChange={(v: number) => setParams({ ...params, hueShift: v })} suffix="°" />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white/70 tracking-tight">Molecular Pulse</span>
-                  <Toggle active={params.fadePulse} onChange={() => setParams({ ...params, fadePulse: !params.fadePulse })} />
+                <div className="space-y-4">
+                  <ControlSlider label="Hue Amplitude" value={params.hueShift} min={0} max={360} onChange={(v: number) => setParams({ ...params, hueShift: v })} suffix="°" />
+                  <div className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
+                    <span className="text-xs font-semibold text-white/70 tracking-tight">Molecular Pulse</span>
+                    <Toggle active={params.fadePulse} onChange={() => setParams({ ...params, fadePulse: !params.fadePulse })} />
+                  </div>
                 </div>
               </EffectModule>
             </div>
