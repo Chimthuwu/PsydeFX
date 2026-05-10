@@ -1,0 +1,232 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { FXParams } from '../types';
+
+/**
+ * Utility to convert RGB to HSV
+ */
+function rgbToHsv(r: number, g: number, b: number) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, v = max;
+  const d = max - min;
+  s = max === 0 ? 0 : d / max;
+  if (max !== min) {
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return [h, s, v];
+}
+
+/**
+ * Utility to convert HSV to RGB
+ */
+function hsvToRgb(h: number, s: number, v: number) {
+  let r = 0, g = 0, b = 0;
+  const i = Math.floor(h * 6);
+  const f = h * 6 - i;
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+  switch (i % 6) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    case 5: r = v; g = p; b = q; break;
+  }
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+
+/**
+ * Main FX Processor context
+ */
+export class FXProcessor {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private offscreenCanvas: HTMLCanvasElement;
+  private offscreenCtx: CanvasRenderingContext2D;
+  private warpCanvas: HTMLCanvasElement;
+  private warpCtx: CanvasRenderingContext2D;
+  private prevCanvas: HTMLCanvasElement;
+  private prevCtx: CanvasRenderingContext2D;
+  private sourceImage: HTMLImageElement | null = null;
+
+  constructor() {
+    this.canvas = document.createElement('canvas');
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
+    this.offscreenCanvas = document.createElement('canvas');
+    this.offscreenCtx = this.offscreenCanvas.getContext('2d', { willReadFrequently: true })!;
+    this.warpCanvas = document.createElement('canvas');
+    this.warpCtx = this.warpCanvas.getContext('2d')!;
+    this.prevCanvas = document.createElement('canvas');
+    this.prevCtx = this.prevCanvas.getContext('2d')!;
+  }
+
+  setSource(img: HTMLImageElement) {
+    this.sourceImage = img;
+    this.canvas.width = img.width;
+    this.canvas.height = img.height;
+    this.offscreenCanvas.width = img.width;
+    this.offscreenCanvas.height = img.height;
+    this.warpCanvas.width = img.width;
+    this.warpCanvas.height = img.height;
+    this.prevCanvas.width = img.width;
+    this.prevCanvas.height = img.height;
+  }
+
+  process(params: FXParams, time: number): HTMLCanvasElement {
+    if (!this.sourceImage) return this.canvas;
+
+    const { width, height } = this.canvas;
+    const phi = time * (2 * Math.PI * params.speed);
+    const currHueShift = (params.hueShift / 360) * Math.sin(phi);
+    const currBlend = params.fadePulse ? 0.5 + 0.5 * Math.sin(phi - Math.PI / 2) : 1.0;
+
+    // 1. Draw original to offscreen
+    this.offscreenCtx.clearRect(0, 0, width, height);
+    console.log('Drawing source image, size:', width, height);
+    
+    // RGB Channel Shift
+    if (params.chanShift > 0) {
+      this.offscreenCtx.globalCompositeOperation = 'source-over';
+      // Red
+      this.offscreenCtx.globalAlpha = 1;
+      this.offscreenCtx.drawImage(this.sourceImage, -params.chanShift, 0, width, height);
+      this.offscreenCtx.globalCompositeOperation = 'screen';
+      // Blue
+      this.offscreenCtx.drawImage(this.sourceImage, params.chanShift, 0, width, height);
+      // Green (implicitly draws below)
+      this.offscreenCtx.globalCompositeOperation = 'source-over';
+      this.offscreenCtx.drawImage(this.sourceImage, 0, 0, width, height);
+    } else {
+      this.offscreenCtx.drawImage(this.sourceImage, 0, 0, width, height);
+    }
+
+    const imageData = this.offscreenCtx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i+1];
+      let b = data[i+2];
+
+      if (params.invert) {
+        r = 255 - r;
+        g = 255 - g;
+        b = 255 - b;
+      }
+
+      // 1. Invert and Psychedelic Color
+      let [h, s, v] = rgbToHsv(r, g, b);
+      h = (h * params.hueMult + currHueShift) % 1;
+      if (h < 0) h += 1;
+      s = Math.min(1, s * params.satMult);
+      v = Math.min(1, v * params.valMult);
+      
+      const [nr, ng, nb] = hsvToRgb(h, s, v);
+      
+      // 2. VHS Codec quality degradation
+      let dr = nr; let dg = ng; let db = nb;
+      if (params.vhsCodecQuality < 1) {
+        const q = Math.max(1, Math.floor(params.vhsCodecQuality * 8));
+        dr = Math.floor(dr / (256 / q)) * (256 / q);
+        dg = Math.floor(dg / (256 / q)) * (256 / q);
+        db = Math.floor(db / (256 / q)) * (256 / q);
+        const noise = (Math.random() - 0.5) * (1 - params.vhsCodecQuality) * 40;
+        dr += noise; dg += noise; db += noise;
+      }
+      
+      // Blend with original optionally
+      if (currBlend < 1.0) {
+        data[i] = r * (1 - currBlend) + dr * currBlend;
+        data[i+1] = g * (1 - currBlend) + dg * currBlend;
+        data[i+2] = b * (1 - currBlend) + db * currBlend;
+      } else {
+        data[i] = dr;
+        data[i+1] = dg;
+        data[i+2] = db;
+      }
+    }
+
+    this.ctx.putImageData(imageData, 0, 0);
+
+    // 3. Spatial Warp (Ripple / Bulge)
+    if (params.warpType !== 'none') {
+      this.warpCtx.clearRect(0, 0, width, height);
+      this.warpCtx.drawImage(this.canvas, 0, 0);
+      this.ctx.clearRect(0, 0, width, height);
+      
+      if (params.warpType === 'ripple') {
+        const step = Math.max(1, Math.floor(height / 200)); 
+        for (let y = 0; y < height; y += step) {
+          const xOffset = Math.sin(y / 40 + phi * 2) * params.warpIntensity;
+          this.ctx.drawImage(this.warpCanvas, 0, y, width, step, xOffset, y, width, step);
+        }
+      } else if (params.warpType === 'bulge') {
+         const centerX = width / 2;
+         const centerY = height / 2;
+         const step = Math.max(2, Math.floor(height / 100));
+         for (let y = 0; y < height; y += step) {
+            const distY = Math.abs(y - centerY) / centerY;
+            const bulge = Math.cos(distY * Math.PI / 2) * (params.warpIntensity / 100) * Math.sin(phi);
+            const scale = 1 + bulge;
+            const drawWidth = width * scale;
+            const xPos = (width - drawWidth) / 2;
+            this.ctx.drawImage(this.warpCanvas, 0, y, width, step, xPos, y, drawWidth, step);
+         }
+      }
+    }
+
+    // 4. Glitch
+    if (params.glitchAmount > 0) {
+      if (Math.random() < params.glitchAmount * 0.2) {
+        const sliceY = Math.floor(Math.random() * height);
+        const sliceHeight = Math.floor(Math.random() * height / 5);
+        this.ctx.drawImage(this.canvas, 
+           Math.random() * params.glitchAmount * 50 - params.glitchAmount * 25, sliceY, 
+           width, sliceHeight, 
+           0, sliceY, width, sliceHeight);
+      }
+    }
+
+    // 5. Bleed (Temporal feedback)
+    if (params.bleedIntensity > 0) {
+      this.ctx.globalAlpha = params.bleedIntensity;
+      this.ctx.globalCompositeOperation = 'screen';
+      this.ctx.drawImage(this.prevCanvas, 0, 0);
+      this.ctx.globalAlpha = 1.0;
+      this.ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // 4. Scanlines
+    if (params.scanlineIntensity > 0) {
+      this.ctx.fillStyle = `rgba(0,0,0,${params.scanlineIntensity})`;
+      for (let y = 0; y < height; y += 4) {
+        this.ctx.fillRect(0, y, width, 1);
+      }
+    }
+
+    // Save for next frame
+    this.prevCtx.clearRect(0, 0, width, height);
+    this.prevCtx.drawImage(this.canvas, 0, 0);
+
+    return this.canvas;
+  }
+
+  getBlob(format: string): Promise<Blob> {
+    return new Promise((resolve) => {
+      this.canvas.toBlob((blob) => resolve(blob!), `image/${format}`);
+    });
+  }
+}
+
+export const fxProcessor = new FXProcessor();

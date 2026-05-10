@@ -1,0 +1,77 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { ExportSettings } from './types';
+import { FXProcessor } from './services/fxEngine';
+import { FXParams } from './types';
+
+export class VideoExportService {
+  private ffmpeg: FFmpeg | null = null;
+  private isLoaded = false;
+
+  async load() {
+    if (this.isLoaded) return;
+    this.ffmpeg = new FFmpeg();
+    const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+    await this.ffmpeg.load({
+      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+      wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    });
+    this.isLoaded = true;
+  }
+
+  async export(
+    processor: FXProcessor,
+    params: FXParams,
+    settings: ExportSettings,
+    onProgress: (progress: number) => void
+  ): Promise<Blob> {
+    if (!this.ffmpeg) throw new Error('FFmpeg not loaded');
+    
+    onProgress(0.01);
+    
+    const totalFrames = Math.floor(settings.duration * settings.fps);
+    const frameNames: string[] = [];
+
+    // 1. Generate frames
+    for (let i = 0; i < totalFrames; i++) {
+      const t = i / totalFrames;
+      const canvas = processor.process(params, t * settings.duration);
+      const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'));
+      const frameName = `frame_${i.toString().padStart(5, '0')}.png`;
+      await this.ffmpeg.writeFile(frameName, await fetchFile(blob));
+      frameNames.push(frameName);
+      onProgress(0.1 + (i / totalFrames) * 0.7);
+    }
+
+    // 2. Encode
+    const outputName = `output.${settings.format}`;
+    const outputArgs = settings.format === 'mp4' 
+      ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', settings.quality.toString()]
+      : [];
+
+    await this.ffmpeg.exec([
+      '-framerate', settings.fps.toString(),
+      '-i', 'frame_%05d.png',
+      ...outputArgs,
+      outputName
+    ]);
+
+    const data = await this.ffmpeg.readFile(outputName);
+    onProgress(1);
+
+    // Cleanup
+    for (const name of frameNames) {
+      await this.ffmpeg.deleteFile(name);
+    }
+    await this.ffmpeg.deleteFile(outputName);
+
+    return new Blob([(data as Uint8Array).buffer], { type: `video/${settings.format === 'gif' ? 'gif' : 'mp4'}` });
+  }
+}
+
+export const videoExportService = new VideoExportService();

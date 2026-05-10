@@ -1,0 +1,6 @@
+{
+  "name": "VibeFX Studio",
+  "description": "Transform static photos into mesmerizing animated GIFs and MP4 videos with psychedelic filters, RGB shifts, and liquid warp effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["image_processing", "video_generation"]
+}
