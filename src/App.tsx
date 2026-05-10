@@ -293,22 +293,22 @@ export default function App() {
               <label className="text-[10px] uppercase font-black tracking-[0.2em] text-white/30">Quick Play</label>
               <Sparkles className="w-3 h-3 text-yellow-400 opacity-50" />
             </div>
-            <div className="flex gap-2 pb-2 overflow-x-auto snap-x no-scrollbar">
+            <div className="grid grid-cols-3 gap-2">
               {PRESETS.map(p => (
                 <button
                   key={p.id}
                   onClick={() => applyPreset(p.id)}
                   className={cn(
-                    "flex-none w-24 h-24 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all snap-start",
+                    "aspect-square rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all",
                     activePreset === p.id 
                       ? "bg-yellow-400 text-black border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.4)]" 
                       : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/20"
                   )}
                 >
-                  <div className={cn("p-2 rounded-xl", activePreset === p.id ? "bg-black/10" : "bg-white/5")}>
-                    <Zap className={cn("w-5 h-5", activePreset === p.id && "animate-pulse")} />
+                  <div className={cn("p-1.5 rounded-lg", activePreset === p.id ? "bg-black/10" : "bg-white/5")}>
+                    <Zap className={cn("w-4 h-4", activePreset === p.id && "animate-pulse")} />
                   </div>
-                  <span className="text-[9px] font-black uppercase tracking-tighter text-center px-1">{p.name}</span>
+                  <span className="text-[10px] font-black uppercase tracking-tighter text-center px-1 leading-none">{p.name}</span>
                 </button>
               ))}
             </div>
