@@ -15,7 +15,6 @@ export interface FXParams {
   warpIntensity: number;
   fadePulse: boolean;
   bleedIntensity: number;
-  scanlineIntensity: number;
   glitchAmount: number;
   vhsCodecQuality: number;
 }

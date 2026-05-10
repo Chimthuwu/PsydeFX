@@ -33,6 +33,53 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+function EffectModule({ 
+  label, 
+  active, 
+  intensity, 
+  onToggle, 
+  onIntensityChange,
+  expanded,
+  onExpand,
+  children 
+}: { 
+  label: string; 
+  active: boolean; 
+  intensity: number; 
+  onToggle: () => void; 
+  onIntensityChange: (v: number) => void;
+  expanded: boolean;
+  onExpand: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("border border-white/10 rounded-2xl p-4 transition-all", active ? "bg-[#1f1f1f] border-white/30" : "bg-black/20")}>
+      <div className="flex items-center gap-3">
+        <button 
+          onClick={onToggle}
+          className={cn("w-10 h-10 rounded-full flex items-center justify-center transition-all", active ? "bg-yellow-400 text-black shadow-[0_0_15px_rgba(250,204,21,0.5)]" : "bg-white/5 text-white")}
+        >
+          <Zap className={cn("w-5 h-5", active && "animate-pulse")} />
+        </button>
+        <div className="flex-1">
+          <div className="flex justify-between items-center">
+            <span className={cn("font-bold text-sm tracking-tight", active ? "text-white" : "text-white/50")}>{label}</span>
+            <button onClick={onExpand} className="text-[10px] text-white/30 uppercase tracking-widest">{expanded ? 'Close' : 'Edit'}</button>
+          </div>
+          <input 
+            type="range" 
+            min={0} max={1} step={0.05}
+            value={intensity}
+            onChange={(e) => onIntensityChange(parseFloat(e.target.value))}
+            className="w-full h-1 mt-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-yellow-400 focus:outline-none"
+          />
+        </div>
+      </div>
+      {expanded && <div className="mt-4 pt-4 border-t border-white/10 space-y-4 animate-in fade-in slide-in-from-top-2">{children}</div>}
+    </div>
+  );
+}
+
 export default function App() {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [params, setParams] = useState<FXParams>(PRESETS[1].params);
@@ -41,17 +88,41 @@ export default function App() {
   const [exportProgress, setExportProgress] = useState(0);
   const [activePreset, setActivePreset] = useState<string>('2');
   const [showSettings, setShowSettings] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<number>(null);
   const startTimeRef = useRef<number>(performance.now());
 
-  // Ensure canvas dimensions match image when it mounts or changes
+  // Handle Resize
   useEffect(() => {
-    if (image && canvasRef.current) {
-      canvasRef.current.width = image.width;
-      canvasRef.current.height = image.height;
-    }
+    const container = containerRef.current;
+    if (!container || !canvasRef.current || !image) return;
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === container) {
+          const { width, height } = entry.contentRect;
+          const ratio = Math.min(width / image.width, height / image.height);
+          const fittedWidth = Math.floor(image.width * ratio);
+          const fittedHeight = Math.floor(image.height * ratio);
+          
+          const dpr = window.devicePixelRatio || 1;
+          
+          const canvas = canvasRef.current;
+          canvas.width = fittedWidth * dpr;
+          canvas.height = fittedHeight * dpr;
+          canvas.style.width = `${fittedWidth}px`;
+          canvas.style.height = `${fittedHeight}px`;
+
+          fxProcessor.resize(fittedWidth * dpr, fittedHeight * dpr);
+        }
+      }
+    });
+
+    resizeObserver.observe(container);
+    return () => resizeObserver.disconnect();
   }, [image]);
 
   // Handle Preset Change
@@ -207,67 +278,62 @@ export default function App() {
           <section className="space-y-6">
             <label className="text-[10px] uppercase tracking-widest text-white/40 font-semibold mb-4 block italic">Engine Parameters</label>
             
-            <div className="space-y-4">
-              <ControlSlider 
-                label="LFO Frequency" 
-                value={params.speed} 
-                min={0} max={5} step={0.1} 
-                onChange={(v: number) => setParams({ ...params, speed: v })}
-                suffix="Hz"
-              />
-              <ControlSlider 
-                label="Hue Amplitude" 
-                value={params.hueShift} 
-                min={0} max={360} 
-                onChange={(v: number) => setParams({ ...params, hueShift: v })}
-                suffix="°"
-              />
-              <ControlSlider 
-                label="Spatial RGB Shift" 
-                value={params.chanShift} 
-                min={0} max={50} 
-                onChange={(v: number) => setParams({ ...params, chanShift: v })}
-                suffix="px"
-              />
-              <ControlSlider 
-                label="Frame Bleed" 
-                value={params.bleedIntensity} 
-                min={0} max={1} step={0.05} 
-                onChange={(v: number) => setParams({ ...params, bleedIntensity: v })}
-              />
-              <ControlSlider 
-                label="Scanline Intensity" 
-                value={params.scanlineIntensity} 
-                min={0} max={1} step={0.05} 
-                onChange={(v: number) => setParams({ ...params, scanlineIntensity: v })}
-              />
-              <ControlSlider 
-                label="Glitch Amount" 
-                value={params.glitchAmount} 
-                min={0} max={1} step={0.05} 
-                onChange={(v: number) => setParams({ ...params, glitchAmount: v })}
-              />
-              <ControlSlider 
-                label="VHS Codec Quality" 
-                value={params.vhsCodecQuality} 
-                min={0.1} max={1} step={0.05} 
-                onChange={(v: number) => setParams({ ...params, vhsCodecQuality: v })}
-              />
-              
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-xs font-semibold text-white/70 tracking-tight">Spectral Inversion</span>
-                <Toggle 
-                  active={params.invert} 
-                  onChange={() => setParams({ ...params, invert: !params.invert })} 
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white/70 tracking-tight">Molecular Pulse</span>
-                <Toggle 
-                  active={params.fadePulse} 
-                  onChange={() => setParams({ ...params, fadePulse: !params.fadePulse })} 
-                />
-              </div>
+            <div className="space-y-3">
+              <EffectModule 
+                label="Analog Glitch"
+                active={params.glitchAmount > 0}
+                intensity={params.glitchAmount}
+                onToggle={() => setParams({...params, glitchAmount: params.glitchAmount > 0 ? 0 : 0.5})}
+                onIntensityChange={(v) => setParams({...params, glitchAmount: v})}
+                expanded={expandedId === 'glitch'}
+                onExpand={() => setExpandedId(expandedId === 'glitch' ? null : 'glitch')}
+              >
+                 <span className="text-[10px] text-white/50 italic">Depth and speed controlled by master intensity</span>
+              </EffectModule>
+
+              <EffectModule 
+                label="Spatial"
+                active={params.chanShift > 0}
+                intensity={params.chanShift / 50}
+                onToggle={() => setParams({...params, chanShift: params.chanShift > 0 ? 0 : 25})}
+                onIntensityChange={(v) => setParams({...params, chanShift: v * 50})}
+                expanded={expandedId === 'spatial'}
+                onExpand={() => setExpandedId(expandedId === 'spatial' ? null : 'spatial')}
+              >
+                <ControlSlider label="RGB Shift" value={params.chanShift} min={0} max={50} onChange={(v: number) => setParams({ ...params, chanShift: v })} suffix="px" />
+              </EffectModule>
+
+              <EffectModule 
+                label="VHS Decode"
+                active={params.vhsCodecQuality < 1}
+                intensity={1 - params.vhsCodecQuality}
+                onToggle={() => setParams({...params, vhsCodecQuality: params.vhsCodecQuality < 1 ? 1 : 0.5})}
+                onIntensityChange={(v) => setParams({...params, vhsCodecQuality: 1 - v})}
+                expanded={expandedId === 'vhs'}
+                onExpand={() => setExpandedId(expandedId === 'vhs' ? null : 'vhs')}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white/70 tracking-tight">Spectral Inversion</span>
+                  <Toggle active={params.invert} onChange={() => setParams({ ...params, invert: !params.invert })} />
+                </div>
+              </EffectModule>
+
+              <EffectModule 
+                label="Frame Bleed"
+                active={params.bleedIntensity > 0}
+                intensity={params.bleedIntensity}
+                onToggle={() => setParams({...params, bleedIntensity: params.bleedIntensity > 0 ? 0 : 0.5})}
+                onIntensityChange={(v) => setParams({...params, bleedIntensity: v})}
+                expanded={expandedId === 'bleed'}
+                onExpand={() => setExpandedId(expandedId === 'bleed' ? null : 'bleed')}
+              >
+                <ControlSlider label="LFO Speed" value={params.speed} min={0} max={5} step={0.1} onChange={(v: number) => setParams({ ...params, speed: v })} suffix="Hz" />
+                <ControlSlider label="Hue Amplitude" value={params.hueShift} min={0} max={360} onChange={(v: number) => setParams({ ...params, hueShift: v })} suffix="°" />
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white/70 tracking-tight">Molecular Pulse</span>
+                  <Toggle active={params.fadePulse} onChange={() => setParams({ ...params, fadePulse: !params.fadePulse })} />
+                </div>
+              </EffectModule>
             </div>
           </section>
         </div>
@@ -346,10 +412,10 @@ export default function App() {
                 key="preview"
                 initial={{ opacity: 0, scale: 1.05 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="relative max-w-full max-h-full flex flex-col items-center"
+                className="relative w-full h-full flex flex-col items-center justify-center p-4"
               >
-                <div className="relative group rounded-3xl overflow-hidden border border-white/20 shadow-[0_0_80px_rgba(0,0,0,1)] bg-black">
-                  <canvas ref={canvasRef} className="max-w-[85vw] max-h-[70vh] object-contain block ring-1 ring-white/10" />
+                <div ref={containerRef} className="relative group rounded-3xl overflow-hidden border border-white/20 shadow-[0_0_80px_rgba(0,0,0,1)] bg-black max-w-full max-h-[85vh] aspect-video flex items-center justify-center">
+                  <canvas ref={canvasRef} className="w-full h-full object-contain block ring-1 ring-white/10" />
                   
                   {/* Digital HUD Frame */}
                   <div className="absolute inset-0 pointer-events-none border border-white/5 shadow-[inset_0_0_100px_rgba(0,0,0,0.5)]">

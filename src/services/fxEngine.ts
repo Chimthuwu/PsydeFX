@@ -71,16 +71,20 @@ export class FXProcessor {
     this.prevCtx = this.prevCanvas.getContext('2d')!;
   }
 
+  resize(width: number, height: number) {
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.offscreenCanvas.width = width;
+    this.offscreenCanvas.height = height;
+    this.warpCanvas.width = width;
+    this.warpCanvas.height = height;
+    this.prevCanvas.width = width;
+    this.prevCanvas.height = height;
+  }
+
   setSource(img: HTMLImageElement) {
     this.sourceImage = img;
-    this.canvas.width = img.width;
-    this.canvas.height = img.height;
-    this.offscreenCanvas.width = img.width;
-    this.offscreenCanvas.height = img.height;
-    this.warpCanvas.width = img.width;
-    this.warpCanvas.height = img.height;
-    this.prevCanvas.width = img.width;
-    this.prevCanvas.height = img.height;
+    this.resize(img.width, img.height);
   }
 
   process(params: FXParams, time: number): HTMLCanvasElement {
@@ -205,14 +209,6 @@ export class FXProcessor {
       this.ctx.drawImage(this.prevCanvas, 0, 0);
       this.ctx.globalAlpha = 1.0;
       this.ctx.globalCompositeOperation = 'source-over';
-    }
-
-    // 4. Scanlines
-    if (params.scanlineIntensity > 0) {
-      this.ctx.fillStyle = `rgba(0,0,0,${params.scanlineIntensity})`;
-      for (let y = 0; y < height; y += 4) {
-        this.ctx.fillRect(0, y, width, 1);
-      }
     }
 
     // Save for next frame
