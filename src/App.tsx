@@ -442,17 +442,16 @@ export default function App() {
             )}>
               <div className="flex items-center gap-2">
                 <div className={cn(
-                  "w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden relative group cursor-pointer transition-all hover:scale-110 active:scale-95",
-                  isDayMode ? "bg-white text-indigo-950 kawaii-shadow" : "bg-fuchsia-950 synthwave-shadow border border-fuchsia-500/30"
+                  "w-32 h-10 rounded-xl flex items-center justify-center overflow-hidden relative group cursor-pointer transition-all hover:scale-105 active:scale-95",
+                  isDayMode ? "bg-white/40" : "bg-transparent"
                 )}>
                   <img 
-                    src="https://i.ibb.co/qF3hKxTQ/Icon3.png" 
+                    src="https://i.ibb.co/S4tYd0jW/Full-Logo.png" 
                     alt="PsydeFX Logo" 
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                     referrerPolicy="no-referrer"
                   />
                 </div>
-                <h1 className={cn("font-black tracking-tight text-xl mb-0.5", isDayMode ? "text-indigo-950" : "text-cyan-400 neon-text-dark")}>PsydeFX</h1>
               </div>
             </div>
 
@@ -542,7 +541,7 @@ export default function App() {
             <button
               onClick={() => setRightRailOpen(!rightRailOpen)}
               className={cn(
-                "p-1.5 rounded-md transition-colors border lg:hidden backdrop-blur-md",
+                "p-1.5 rounded-md transition-colors border backdrop-blur-md",
                 isDayMode ? "bg-white/80 border-slate-200 text-slate-500 hover:bg-slate-50" : "bg-black/20 border-white/10 text-slate-400 hover:bg-white/10"
               )}
             >
