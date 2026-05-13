@@ -194,15 +194,57 @@ export class FXProcessor {
       }
     }
 
-    // 4. Glitch
+    // 4. Analog Glitch
     if (params.glitchAmount > 0) {
-      if (Math.random() < params.glitchAmount * 0.2) {
-        const sliceY = Math.floor(Math.random() * height);
-        const sliceHeight = Math.floor(Math.random() * height / 5);
-        this.ctx.drawImage(this.canvas, 
-           Math.random() * params.glitchAmount * 50 - params.glitchAmount * 25, sliceY, 
-           width, sliceHeight, 
-           0, sliceY, width, sliceHeight);
+      // Copy current frame to warpCanvas
+      this.warpCtx.clearRect(0, 0, width, height);
+      this.warpCtx.drawImage(this.canvas, 0, 0);
+      
+      const glitchTime = time * params.glitchSpeed * 3.0; // Slower, heavier base drift
+      const numTears = 2 + Math.floor(params.glitchAmount * 4); // 2 to 6 broad cinematic tears
+      
+      for (let i = 0; i < numTears; i++) {
+         const phase = i * 2.13;
+         const drift = (Math.sin(glitchTime * 0.2 + phase) + Math.cos(glitchTime * 0.1 - phase)) * 0.5 + 0.5; // 0 to 1
+         
+         const tearY = drift * height;
+         // Very large base size, modified by glitchSize
+         const tearHeight = params.glitchSize * height * (0.05 + Math.max(0, Math.sin(glitchTime * 0.5 + phase)) * 0.4); 
+         
+         // Threshold to activate tear - should be consistent so it tears slowly and continuously instead of flashing
+         const active = Math.sin(glitchTime * 0.8 + phase * 3) > (1.0 - params.glitchAmount * 1.5 - 0.2);
+         if (active) {
+            // Broad horizontal shift
+            const shiftX = Math.sin(glitchTime * 1.5 + phase * 2) * params.glitchAmount * width * 0.15;
+            
+            this.ctx.drawImage(this.warpCanvas, 
+               0, tearY, width, tearHeight, 
+               shiftX, tearY, width, tearHeight);
+            
+            // Smear edge to simulate analog signal stretch
+            if (shiftX > 0) {
+              this.ctx.drawImage(this.warpCanvas, 0, tearY, 1, tearHeight, 0, tearY, shiftX, tearHeight);
+            } else if (shiftX < 0) {
+              this.ctx.drawImage(this.warpCanvas, width - 1, tearY, 1, tearHeight, width + shiftX, tearY, -shiftX, tearHeight);
+            }
+         }
+      }
+      
+      // Vertical rolling analog signal jitter (V-sync loss)
+      const rollActive = Math.sin(glitchTime * 0.3) > (1.0 - params.glitchAmount * 0.8);
+      if (rollActive) {
+          const rollShift = Math.sin(glitchTime * 4.0) * params.glitchAmount * height * 0.08; // Substantial displacement
+          
+          this.warpCtx.clearRect(0, 0, width, height);
+          this.warpCtx.drawImage(this.canvas, 0, 0);
+          this.ctx.clearRect(0, 0, width, height);
+
+          this.ctx.drawImage(this.warpCanvas, 0, rollShift, width, height);
+          if (rollShift > 0) {
+             this.ctx.drawImage(this.warpCanvas, 0, height - rollShift, width, rollShift, 0, 0, width, rollShift);
+          } else if (rollShift < 0) {
+             this.ctx.drawImage(this.warpCanvas, 0, 0, width, -rollShift, 0, height + rollShift, width, -rollShift);
+          }
       }
     }
 
