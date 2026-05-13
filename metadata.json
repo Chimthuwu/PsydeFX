@@ -1,6 +1,6 @@
 {
   "name": "PsydeFX Studio",
-  "description": "High-fidelity psychedelic visual effects processor. Transform photos into mesmerizing animated GIFs and videos with glitch effects and liquid warp.",
+  "description": "Professional-grade psychedelic visual effects studio. Transform static photos into high-fidelity animated GIFs and videos with glitch, warp, and liquid effects.",
   "requestFramePermissions": [],
   "majorCapabilities": ["image_processing", "video_generation"]
 }

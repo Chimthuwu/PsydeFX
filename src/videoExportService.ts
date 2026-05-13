@@ -28,10 +28,13 @@ export class VideoExportService {
     processor: FXProcessor,
     params: FXParams,
     settings: ExportSettings,
-    onProgress: (progress: number) => void
+    onProgress: (progress: number) => void,
+    signal?: AbortSignal
   ): Promise<Blob> {
     if (!this.ffmpeg) throw new Error('FFmpeg not loaded');
     
+    if (signal?.aborted) throw new Error('Export aborted');
+
     onProgress(0.01);
     
     const totalFrames = Math.floor(settings.duration * settings.fps);
@@ -39,6 +42,14 @@ export class VideoExportService {
 
     // 1. Generate frames
     for (let i = 0; i < totalFrames; i++) {
+      if (signal?.aborted) {
+        // Cleanup intermediate frames before throwing
+        for (const name of frameNames) {
+          try { await this.ffmpeg.deleteFile(name); } catch(e) {}
+        }
+        throw new Error('Export aborted');
+      }
+      
       const t = i / totalFrames;
       const canvas = processor.process(params, t * settings.duration);
       const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'));

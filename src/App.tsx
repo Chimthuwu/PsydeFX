@@ -187,6 +187,7 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(performance.now());
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Handle Preset Change
   const applyPreset = (id: string) => {
@@ -284,8 +285,31 @@ export default function App() {
   }, [animate]);
 
   // Export Logic
+  const handleCancelExport = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      setExporting(false);
+      setExportStatus("Aborted");
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && exporting) {
+        handleCancelExport();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [exporting, handleCancelExport]);
+
   const handleExport = async (format: ExportFormat) => {
     if (!image) return;
+    
+    // Initialize AbortController
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    
     setExporting(true);
     setExportProgress(0);
     setExportStatus("Initializing Exporter...");
@@ -317,7 +341,8 @@ export default function App() {
           if (p < 0.8) setExportStatus("Rendering Frames...");
           else if (p < 1) setExportStatus("Encoding File...");
           else setExportStatus("Complete!");
-        }
+        },
+        controller.signal
       );
 
       setExportStatus("Downloading...");
@@ -327,11 +352,19 @@ export default function App() {
       a.download = `PsydeFX-${Date.now()}.${format}`;
       a.click();
       
-      setTimeout(() => setExporting(false), 1000);
+      setTimeout(() => {
+        if (!controller.signal.aborted) setExporting(false);
+      }, 1000);
     } catch (err) {
+      if (err instanceof Error && err.message === 'Export aborted') {
+        console.log("Export cancelled by user");
+        return;
+      }
       console.error(err);
       setExportError(err instanceof Error ? err.message : "An unknown error occurred during export.");
       setExportStatus("Failed");
+    } finally {
+      abortControllerRef.current = null;
     }
   };
 
@@ -410,25 +443,14 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <div className={cn(
                   "w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden relative group cursor-pointer transition-all hover:scale-110 active:scale-95",
-                  isDayMode ? "bg-white text-indigo-950 kawaii-shadow" : "bg-gradient-to-br from-fuchsia-600 to-cyan-500 synthwave-shadow"
+                  isDayMode ? "bg-white text-indigo-950 kawaii-shadow" : "bg-fuchsia-950 synthwave-shadow border border-fuchsia-500/30"
                 )}>
-                  {/* Psychedelic swirl background */}
-                  <div className="absolute inset-0 opacity-20 mix-blend-overlay">
-                    <svg viewBox="0 0 100 100" className="w-full h-full animate-[spin_10s_linear_infinite]">
-                      <defs>
-                        <linearGradient id="swirlGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor={isDayMode ? "#000" : "#fff"} stopOpacity="0.5" />
-                          <stop offset="100%" stopColor={isDayMode ? "#000" : "#fff"} stopOpacity="0" />
-                        </linearGradient>
-                      </defs>
-                      <path d="M50,10 A40,40 0 0,1 90,50 A40,40 0 0,1 50,90 A40,40 0 0,1 10,50 A40,40 0 0,1 50,10" fill="none" stroke="url(#swirlGrad)" strokeWidth="8" strokeDasharray="20 10" />
-                      <path d="M50,20 A30,30 0 0,0 20,50 A30,30 0 0,0 50,80 A30,30 0 0,0 80,50 A30,30 0 0,0 50,20" fill="none" stroke="url(#swirlGrad)" strokeWidth="6" strokeDasharray="15 5" />
-                    </svg>
-                  </div>
-                  <span className={cn(
-                    "relative z-10 text-[10px] font-black italic drop-shadow-md tracking-tighter leading-none",
-                    isDayMode ? "text-indigo-950" : "text-white"
-                  )}>Psyde</span>
+                  <img 
+                    src="https://i.ibb.co/qF3hKxTQ/Icon3.png" 
+                    alt="PsydeFX Logo" 
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
                 </div>
                 <h1 className={cn("font-black tracking-tight text-xl mb-0.5", isDayMode ? "text-indigo-950" : "text-cyan-400 neon-text-dark")}>PsydeFX</h1>
               </div>
@@ -682,10 +704,22 @@ export default function App() {
                           animate={{ width: `${exportProgress * 100}%` }}
                         />
                      </div>
-                     <p className="text-[9px] text-center opacity-40 leading-relaxed">
+                     <p className="text-[9px] text-center opacity-40 leading-relaxed mb-6">
                        Psychedelics are complex. <br/>
                        Please do not close this tab.
                      </p>
+                     
+                     <button
+                       onClick={handleCancelExport}
+                       className={cn(
+                         "w-full py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border-2 transition-all",
+                         isDayMode 
+                           ? "border-pink-200 text-pink-600 hover:bg-pink-50" 
+                           : "border-fuchsia-500/30 text-fuchsia-400 hover:bg-fuchsia-900/30"
+                       )}
+                     >
+                       Cancel Export (Esc)
+                     </button>
                    </>
                  )}
               </div>
