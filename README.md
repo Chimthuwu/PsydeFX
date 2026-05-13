@@ -9,6 +9,11 @@
   Transform static photos into mind-bending animated GIFs and videos instantly.
 </p>
 
+<p align="center">
+  <a href="https://psydefx.pages.dev/"><strong>✨ Try the Live Studio</strong></a>
+</p>
+
+---
 ---
 
 ## 🌀 Visual Demonstration
