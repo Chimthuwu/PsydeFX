@@ -58,7 +58,7 @@ export const PRESETS: Preset[] = [
       hueMult: 2.0,
       satMult: 1.8,
       valMult: 1.2,
-      chanShift: 25,
+      chanShift: 0,
       invert: false,
       warpType: 'none',
       warpIntensity: 0,

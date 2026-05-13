@@ -715,7 +715,7 @@ export default function App() {
 
               <InspectorModule
                 icon={AlignLeft}
-                label="Spatial RGB"
+                label="Echo Vision"
                 active={params.chanShift > 0}
                 onToggle={() => setParams({ ...params, chanShift: params.chanShift > 0 ? 0 : 25 })}
                 expanded={expandedId === "spatial"}
