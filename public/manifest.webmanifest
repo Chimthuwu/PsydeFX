@@ -11,36 +11,40 @@
   "icons": [
     {
       "src": "https://i.ibb.co/qF3hKxTQ/Icon3.png",
-      "sizes": "628x672",
+      "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "https://i.ibb.co/qF3hKxTQ/Icon3.png",
-      "sizes": "628x672",
-      "type": "image/png"
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.ibb.co/qF3hKxTQ/Icon3.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
     {
       "src": "https://i.ibb.co/Wv8hjxQp/image.png",
-      "sizes": "1920x1080",
+      "sizes": "277x571",
       "type": "image/png",
-      "form_factor": "wide",
       "label": "Visual Effects Processing"
     },
     {
       "src": "https://i.ibb.co/4R1rxXTR/image.png",
-      "sizes": "1920x1080",
+      "sizes": "277x571",
       "type": "image/png",
-      "form_factor": "wide",
       "label": "Studio Controls"
     },
     {
       "src": "https://i.ibb.co/BV0mJ2qS/image.png",
-      "sizes": "1920x1080",
+      "sizes": "277x571",
       "type": "image/png",
-      "form_factor": "wide",
       "label": "High Fidelity Export"
     }
   ]
