@@ -157,6 +157,7 @@ export default function App() {
   const [leftRailOpen, setLeftRailOpen] = useState(() => window.innerWidth >= 1024);
   const [rightRailOpen, setRightRailOpen] = useState(() => window.innerWidth >= 1024);
   const [showExportOptions, setShowExportOptions] = useState(false);
+  const [gifConfigsVisible, setGifConfigsVisible] = useState(false);
 
   const [isDayMode, setIsDayMode] = useState(() => {
     const saved = localStorage.getItem("psydefx-theme");
@@ -946,59 +947,88 @@ export default function App() {
                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    onViewportLeave={() => setGifConfigsVisible(false)}
                     className={cn(
                       "absolute bottom-full left-4 right-4 mb-4 p-2 rounded-2xl border-2 shadow-2xl flex flex-col gap-1 backdrop-blur-xl",
                       isDayMode ? "bg-white/90 border-white/40 kawaii-shadow" : "bg-fuchsia-950/90 border-cyan-400/50 synthwave-shadow"
                     )}
                   >
-                    <button
-                      onClick={() => { setShowExportOptions(false); handleExport("mp4"); }}
-                      className={cn(
-                        "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all",
-                        isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
-                      )}
-                    >
-                      Export as MP4 Video
-                    </button>
-                    <button
-                      onClick={() => { setShowExportOptions(false); handleExport("gif"); }}
-                      className={cn(
-                        "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all",
-                        isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
-                      )}
-                    >
-                      Export as GIF Animation
-                    </button>
-                    
-                    <div className="px-4 py-3 space-y-2">
-                       <div className="flex items-center justify-between">
-                         <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
-                           GIF Optimization
-                         </span>
-                         <span className={cn("text-[8px] font-bold opacity-40 uppercase", isDayMode ? "text-indigo-950" : "text-white")}>
-                           Discord Limit: 10MB
-                         </span>
-                       </div>
-                       <p className={cn("text-[9px] leading-tight opacity-50", isDayMode ? "text-indigo-900" : "text-white/70")}>
-                         Reduces resolution, frame rate, and colors to shrink filesize.
-                       </p>
-                       <div className="flex gap-1">
-                          {(['none', 'high', 'medium', 'low'] as const).map(q => (
-                            <button
-                              key={q}
-                              onClick={() => setGifQuality(q)}
-                              className={cn(
-                                "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
-                                gifQuality === q
-                                  ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
-                                  : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
-                              )}
-                            >
-                              {q === 'none' ? 'Off' : q}
-                            </button>
-                          ))}
-                       </div>
-                    </div>
+                    {!gifConfigsVisible ? (
+                      <>
+                        <button
+                          onClick={() => { setShowExportOptions(false); handleExport("mp4"); }}
+                          className={cn(
+                            "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all",
+                            isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
+                          )}
+                        >
+                          Export as MP4 Video
+                        </button>
+                        <button
+                          onClick={() => setGifConfigsVisible(true)}
+                          className={cn(
+                            "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all flex items-center justify-between",
+                            isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
+                          )}
+                        >
+                          <span>Export as GIF Animation</span>
+                          <Sparkles className="w-3 h-3 text-cyan-400" />
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        <button
+                          onClick={() => setGifConfigsVisible(false)}
+                          className={cn(
+                            "w-full text-center py-2 text-[10px] font-black uppercase tracking-widest opacity-60 hover:opacity-100",
+                            isDayMode ? "text-indigo-950" : "text-fuchsia-300"
+                          )}
+                        >
+                          ← Back to Formats
+                        </button>
+                        
+                        <div className="px-4 py-3 space-y-2">
+                           <div className="flex items-center justify-between">
+                             <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
+                               GIF Optimization
+                             </span>
+                             <span className={cn("text-[8px] font-bold opacity-40 uppercase", isDayMode ? "text-indigo-950" : "text-white")}>
+                               Discord Limit: 10MB
+                             </span>
+                           </div>
+                           <p className={cn("text-[9px] leading-tight opacity-50", isDayMode ? "text-indigo-900" : "text-white/70")}>
+                             Reduces resolution, frame rate, and colors to shrink filesize.
+                           </p>
+                           <div className="flex gap-1">
+                              {(['none', 'high', 'medium', 'low'] as const).map(q => (
+                                <button
+                                  key={q}
+                                  onClick={() => setGifQuality(q)}
+                                  className={cn(
+                                    "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
+                                    gifQuality === q
+                                      ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
+                                      : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
+                                  )}
+                                >
+                                  {q === 'none' ? 'Off' : q}
+                                </button>
+                              ))}
+                           </div>
+                        </div>
+
+                        <button
+                          onClick={() => { setShowExportOptions(false); setGifConfigsVisible(false); handleExport("gif"); }}
+                          className={cn(
+                            "w-full py-4 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                            isDayMode ? "bg-indigo-950 text-white shadow-xl" : "bg-cyan-400 text-black shadow-[0_0_20px_rgba(34,211,238,0.6)]"
+                          )}
+                        >
+                          Start GIF Export
+                        </button>
+                      </div>
+                    )}
+
                     <div className={cn("h-px my-1", isDayMode ? "bg-indigo-950/10" : "bg-fuchsia-500/20")} />
                     <button
                       onClick={handleExportStill}
