@@ -63,16 +63,16 @@ export class FXProcessor {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
-    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.imageSmoothingEnabled = true;
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCtx = this.offscreenCanvas.getContext('2d', { willReadFrequently: true })!;
-    this.offscreenCtx.imageSmoothingEnabled = false;
+    this.offscreenCtx.imageSmoothingEnabled = true;
     this.warpCanvas = document.createElement('canvas');
     this.warpCtx = this.warpCanvas.getContext('2d')!;
-    this.warpCtx.imageSmoothingEnabled = false;
+    this.warpCtx.imageSmoothingEnabled = true;
     this.prevCanvas = document.createElement('canvas');
     this.prevCtx = this.prevCanvas.getContext('2d')!;
-    this.prevCtx.imageSmoothingEnabled = false;
+    this.prevCtx.imageSmoothingEnabled = true;
   }
 
   resize(width: number, height: number) {
@@ -101,7 +101,6 @@ export class FXProcessor {
 
     // 1. Draw original to offscreen
     this.offscreenCtx.clearRect(0, 0, width, height);
-    console.log('Drawing source image, size:', width, height);
     
     // RGB Channel Shift
     if (params.chanShift > 0) {
@@ -146,10 +145,12 @@ export class FXProcessor {
       let dr = nr; let dg = ng; let db = nb;
       if (params.vhsCodecQuality < 1) {
         const q = Math.max(1, Math.floor(params.vhsCodecQuality * 8));
-        dr = Math.floor(dr / (256 / q)) * (256 / q);
-        dg = Math.floor(dg / (256 / q)) * (256 / q);
-        db = Math.floor(db / (256 / q)) * (256 / q);
-        const noise = (Math.random() - 0.5) * (1 - params.vhsCodecQuality) * 40;
+        const step = 256 / q;
+        const dither = (Math.random() - 0.5) * step * 0.3;
+        dr = Math.floor((dr + dither) / step) * step;
+        dg = Math.floor((dg + dither) / step) * step;
+        db = Math.floor((db + dither) / step) * step;
+        const noise = (Math.random() - 0.5) * (1 - params.vhsCodecQuality) * 30;
         dr += noise; dg += noise; db += noise;
       }
       
@@ -200,40 +201,46 @@ export class FXProcessor {
       this.warpCtx.clearRect(0, 0, width, height);
       this.warpCtx.drawImage(this.canvas, 0, 0);
       
-      const glitchTime = time * params.glitchSpeed * 3.0; // Slower, heavier base drift
-      const numTears = 2 + Math.floor(params.glitchAmount * 4); // 2 to 6 broad cinematic tears
+      const glitchTime = time * (params.glitchSpeed + 0.1) * 25.0; // Much faster base drift
+      const numTears = 2 + Math.floor(params.glitchAmount * 6); // More potential tears
       
       for (let i = 0; i < numTears; i++) {
-         const phase = i * 2.13;
-         const drift = (Math.sin(glitchTime * 0.2 + phase) + Math.cos(glitchTime * 0.1 - phase)) * 0.5 + 0.5; // 0 to 1
+         const phase = i * 1.618; // Golden ratio for better distribution
+         const drift = (Math.sin(glitchTime * 0.15 + phase) + Math.cos(glitchTime * 0.08 - phase)) * 0.5 + 0.5;
          
          const tearY = drift * height;
-         // Very large base size, modified by glitchSize
-         const tearHeight = params.glitchSize * height * (0.05 + Math.max(0, Math.sin(glitchTime * 0.5 + phase)) * 0.4); 
+         const tearHeight = params.glitchSize * height * (0.1 + Math.max(0, Math.sin(glitchTime * 0.4 + phase)) * 0.3); 
          
-         // Threshold to activate tear - should be consistent so it tears slowly and continuously instead of flashing
-         const active = Math.sin(glitchTime * 0.8 + phase * 3) > (1.0 - params.glitchAmount * 1.5 - 0.2);
+         // Threshold to activate tear - skewed to be more active as amount increases
+         const threshold = 1.2 - (params.glitchAmount * 1.8);
+         const active = Math.sin(glitchTime * 1.2 + phase * 2.5) > threshold;
+         
          if (active) {
             // Broad horizontal shift
-            const shiftX = Math.sin(glitchTime * 1.5 + phase * 2) * params.glitchAmount * width * 0.15;
+            const shiftX = Math.sin(glitchTime * 2.0 + phase) * params.glitchAmount * width * 0.2;
             
             this.ctx.drawImage(this.warpCanvas, 
                0, tearY, width, tearHeight, 
                shiftX, tearY, width, tearHeight);
             
-            // Smear edge to simulate analog signal stretch
-            if (shiftX > 0) {
-              this.ctx.drawImage(this.warpCanvas, 0, tearY, 1, tearHeight, 0, tearY, shiftX, tearHeight);
-            } else if (shiftX < 0) {
-              this.ctx.drawImage(this.warpCanvas, width - 1, tearY, 1, tearHeight, width + shiftX, tearY, -shiftX, tearHeight);
+            // Smear logic
+            if (Math.abs(shiftX) > 1) {
+              this.ctx.globalAlpha = 0.3;
+              if (shiftX > 0) {
+                this.ctx.drawImage(this.warpCanvas, 0, tearY, 2, tearHeight, 0, tearY, shiftX, tearHeight);
+              } else {
+                this.ctx.drawImage(this.warpCanvas, width - 2, tearY, 2, tearHeight, width + shiftX, tearY, -shiftX, tearHeight);
+              }
+              this.ctx.globalAlpha = 1.0;
             }
          }
       }
       
-      // Vertical rolling analog signal jitter (V-sync loss)
-      const rollActive = Math.sin(glitchTime * 0.3) > (1.0 - params.glitchAmount * 0.8);
-      if (rollActive) {
-          const rollShift = Math.sin(glitchTime * 4.0) * params.glitchAmount * height * 0.08; // Substantial displacement
+      // Vertical rolling jitter
+      const rollThreshold = (1.1 - (params.glitchAmount * 0.9)) / (params.glitchRollAmount + 0.01);
+      const rollActive = Math.sin(glitchTime * (0.5 * params.glitchRollSpeed)) > rollThreshold;
+      if (rollActive && params.glitchRollAmount > 0) {
+          const rollShift = Math.sin(glitchTime * (4.0 * params.glitchRollSpeed)) * params.glitchAmount * params.glitchRollAmount * height * 0.08; // Substantial displacement
           
           this.warpCtx.clearRect(0, 0, width, height);
           this.warpCtx.drawImage(this.canvas, 0, 0);
@@ -259,10 +266,12 @@ export class FXProcessor {
 
     // 6. CRT Scanlines (Post-process)
     if (params.vhsCodecQuality < 0.8) {
+       this.ctx.globalCompositeOperation = 'source-atop';
        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
        for (let y = 0; y < height; y += 4) {
           this.ctx.fillRect(0, y, width, 1);
        }
+       this.ctx.globalCompositeOperation = 'source-over';
     }
 
     // Save for next frame

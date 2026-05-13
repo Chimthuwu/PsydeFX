@@ -3,7 +3,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Preset } from './types';
+import { Preset, FXParams } from './types';
+
+export const DEFAULT_PARAMS: FXParams = {
+  speed: 1.0,
+  hueShift: 0,
+  hueMult: 1.0,
+  satMult: 1.0,
+  valMult: 1.0,
+  chanShift: 0,
+  invert: false,
+  warpType: 'none',
+  warpIntensity: 0,
+  fadePulse: false,
+  bleedIntensity: 0,
+  glitchAmount: 0,
+  glitchSpeed: 0.4,
+  glitchSize: 0.5,
+  glitchRollSpeed: 1,
+  glitchRollAmount: 1,
+  vhsCodecQuality: 1,
+};
 
 export const PRESETS: Preset[] = [
   {
@@ -24,6 +44,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0,
       glitchSpeed: 0.1,
       glitchSize: 0.5,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 1,
     },
   },
@@ -45,6 +67,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0.4,
       glitchSpeed: 0.8,
       glitchSize: 0.7,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 0.9,
     },
   },
@@ -66,6 +90,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0.1,
       glitchSpeed: 0.1,
       glitchSize: 0.5,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 0.5,
     },
   },
@@ -87,6 +113,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0.2,
       glitchSpeed: 0.2,
       glitchSize: 0.6,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 1,
     },
   },
@@ -108,6 +136,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0,
       glitchSpeed: 0.1,
       glitchSize: 0.5,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 1,
     },
   },
@@ -129,6 +159,8 @@ export const PRESETS: Preset[] = [
       glitchAmount: 0.9,
       glitchSpeed: 1.0,
       glitchSize: 0.2,
+      glitchRollSpeed: 1,
+      glitchRollAmount: 1,
       vhsCodecQuality: 0.3,
     },
   },

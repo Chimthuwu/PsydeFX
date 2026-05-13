@@ -18,6 +18,8 @@ export interface FXParams {
   glitchAmount: number;
   glitchSpeed: number;
   glitchSize: number;
+  glitchRollSpeed: number;
+  glitchRollAmount: number;
   vhsCodecQuality: number;
 }
 
