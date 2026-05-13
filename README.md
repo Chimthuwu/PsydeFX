@@ -11,11 +11,15 @@
 
 ---
 
-## 🌀 See it in Action
+## 🌀 Visual Demonstration
 
-![PsydeFX Demo](https://i.ibb.co/VYrYGqxp/psyhdefx.gif)
+<p align="center">
+  <img src="https://i.ibb.co/wh3hqz7r/psyhdefx.gif" width="100%" alt="PsydeFX Studio Demo">
+</p>
 
-## ✨ What is PsydeFX?
+---
+
+## ✨ Overview
 
 **PsydeFX Studio** is a professional-grade visual engine designed to turn ordinary images into extraordinary digital experiences. By combining GPU-accelerated liquid warping, glitch artifacts, and RGB channel manipulation, PsydeFX allows creators to generate high-fidelity psychedelic loops without needing complex video editing software.
 
@@ -28,20 +32,20 @@
 
 ---
 
-## 🛠️ Built With
+## 🛠️ Technology Stack
 
-- **React + TypeScript** - For a robust, type-safe UI.
-- **Vite** - Lightning-fast build tooling and HMR.
-- **WebGL / Canvas API** - High-performance visual processing.
-- **Service Workers** - Offline-ready PWA functionality.
+- **React + TypeScript** - UI logic and component architecture.
+- **Vite** - High-performance build tooling.
+- **WebGL / Canvas API** - GPU-accelerated visual processing.
+- **Service Workers** - PWA support for offline access.
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (Latest LTS recommended)
-- npm or yarn
+- [Node.js](https://nodejs.org/) (Latest LTS)
+- npm, yarn, or pnpm
 
 ### Installation
 1. **Clone the repository**
