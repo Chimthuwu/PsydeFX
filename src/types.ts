@@ -21,6 +21,12 @@ export interface FXParams {
   glitchRollSpeed: number;
   glitchRollAmount: number;
   vhsCodecQuality: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  hue: number;
+  colorSpeed: number;
+  lfoShape: 'sine' | 'triangle' | 'saw' | 'square' | 'sh';
 }
 
 export interface Preset {

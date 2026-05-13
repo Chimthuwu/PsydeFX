@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Upload, Settings2, Download, Play, Pause, RefreshCcw, Zap, Layers,
   ImageIcon, Loader2, CheckCircle2, XCircle, Smartphone, Sparkles, Sun, Moon,
-  Sliders, Monitor, Cpu, Radio, AlignLeft, LayoutPanelLeft, Workflow, Wand2
+  Sliders, Monitor, Cpu, Radio, AlignLeft, LayoutPanelLeft, Workflow, Wand2,
+  Video, Palette, Contrast, Droplet
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -683,6 +684,33 @@ export default function App() {
             <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
               
               <InspectorModule
+                icon={Contrast}
+                label="Base Image"
+                active={params.brightness !== 1 || params.contrast !== 1 || params.saturation !== 1 || params.hue !== 0}
+                onToggle={() => setParams({ ...params, brightness: 1, contrast: 1, saturation: 1, hue: 0 })}
+                expanded={expandedId === "base"}
+                onExpand={() => setExpandedId(expandedId === "base" ? null : "base")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Brightness" value={params.brightness} min={0} max={2} step={0.05}
+                    onChange={(v: number) => setParams({ ...params, brightness: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Contrast" value={params.contrast} min={0} max={2} step={0.05}
+                    onChange={(v: number) => setParams({ ...params, contrast: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Saturation" value={params.saturation} min={0} max={2} step={0.05}
+                    onChange={(v: number) => setParams({ ...params, saturation: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Color Hue" value={params.hue} min={-180} max={180} step={1} suffix="°"
+                    onChange={(v: number) => setParams({ ...params, hue: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
                 icon={Radio}
                 label="Analog Glitch"
                 active={params.glitchAmount > 0}
@@ -801,8 +829,8 @@ export default function App() {
               </InspectorModule>
 
               <InspectorModule
-                icon={Zap}
-                label="Bleed / Acid"
+                icon={Palette}
+                label="RGB Colour Shift"
                 active={params.bleedIntensity > 0 || params.hueShift > 0}
                 onToggle={() => setParams({ ...params, bleedIntensity: params.bleedIntensity > 0 ? 0 : 0.5, hueShift: params.hueShift > 0 ? 0 : 180 })}
                 expanded={expandedId === "bleed"}
@@ -810,14 +838,42 @@ export default function App() {
                 isDayMode={isDayMode}
               >
                  <InspectorSlider
-                    label="Bleed" value={params.bleedIntensity} min={0} max={1} step={0.01}
-                    onChange={(v: number) => setParams({ ...params, bleedIntensity: v })} isDayMode={isDayMode}
-                 />
-                 <InspectorSlider
-                    label="Hue Amplitude" value={params.hueShift} min={0} max={360} suffix="°"
+                    label="LFO Amplitude" value={params.hueShift} min={0} max={360} suffix="°"
                     onChange={(v: number) => setParams({ ...params, hueShift: v })} isDayMode={isDayMode}
                  />
-                 <div className="flex items-center justify-between mt-4 rounded">
+                 <InspectorSlider
+                    label="LFO Frequency" value={params.colorSpeed} min={0} max={5} step={0.1} suffix="Hz"
+                    onChange={(v: number) => setParams({ ...params, colorSpeed: v })} isDayMode={isDayMode}
+                 />
+                 
+                 <div className="space-y-3">
+                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>LFO Waveform</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["sine", "triangle", "saw", "square", "sh"].map((shape) => (
+                        <button
+                          key={shape}
+                          onClick={() => setParams({ ...params, lfoShape: shape as any })}
+                          className={cn(
+                            "py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg border-2 transition-all shadow-sm",
+                            params.lfoShape === shape
+                              ? (isDayMode ? "bg-white border-indigo-950 text-indigo-950 shadow-md scale-105" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] scale-105")
+                              : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60 hover:bg-white/60 hover:text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-400 hover:border-fuchsia-500/50 hover:text-fuchsia-200")
+                          )}
+                        >
+                          {shape}
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+
+                 <div className="pt-2">
+                    <InspectorSlider
+                        label="Temporal Bleed" value={params.bleedIntensity} min={0} max={1} step={0.01}
+                        onChange={(v: number) => setParams({ ...params, bleedIntensity: v })} isDayMode={isDayMode}
+                    />
+                 </div>
+
+                 <div className="flex items-center justify-between mt-2 rounded">
                     <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>Molecular Pulse</span>
                     <InspectorToggle active={params.fadePulse} onChange={() => setParams({...params, fadePulse: !params.fadePulse})} isDayMode={isDayMode} />
                  </div>

@@ -91,13 +91,41 @@ export class FXProcessor {
     this.resize(img.width, img.height);
   }
 
+  private getLFOValue(shape: FXParams['lfoShape'], time: number, speed: number): number {
+    const phi = time * speed * 2 * Math.PI;
+    const t = (time * speed) % 1;
+
+    switch (shape) {
+      case 'triangle':
+        return Math.asin(Math.sin(phi)) / (Math.PI / 2);
+      case 'saw':
+        return 2 * (t - Math.floor(0.5 + t));
+      case 'square':
+        return Math.sin(phi) >= 0 ? 1 : -1;
+      case 'sh':
+        // Simple hash for Sample & Hold
+        const step = Math.floor(time * speed);
+        const x = Math.sin(step) * 10000;
+        return (x - Math.floor(x)) * 2 - 1;
+      case 'sine':
+      default:
+        return Math.sin(phi);
+    }
+  }
+
   process(params: FXParams, time: number): HTMLCanvasElement {
     if (!this.sourceImage) return this.canvas;
 
     const { width, height } = this.canvas;
-    const phi = time * (2 * Math.PI * params.speed);
-    const currHueShift = (params.hueShift / 360) * Math.sin(phi);
-    const currBlend = params.fadePulse ? 0.5 + 0.5 * Math.sin(phi - Math.PI / 2) : 1.0;
+    const phiGlobal = time * (2 * Math.PI * params.speed);
+    
+    // RGB Shift LFO (using colorSpeed and lfoShape)
+    const lfoVal = this.getLFOValue(params.lfoShape || 'sine', time, params.colorSpeed);
+    const currHueShift = (params.hueShift / 360) * lfoVal;
+    
+    // Pulse LFO (also using colorSpeed for consistency with the module)
+    const pulsePhi = time * params.colorSpeed * 2 * Math.PI;
+    const currBlend = params.fadePulse ? 0.5 + 0.5 * Math.sin(pulsePhi - Math.PI / 2) : 1.0;
 
     // 1. Draw original to offscreen
     this.offscreenCtx.clearRect(0, 0, width, height);
@@ -132,8 +160,22 @@ export class FXProcessor {
         b = 255 - b;
       }
 
-      // 1. Invert and Psychedelic Color
+      // 0. Base Image Controls (Static - Not LFO affected)
       let [h, s, v] = rgbToHsv(r, g, b);
+      
+      // Hue static shift
+      h = (h + params.hue / 360) % 1;
+      if (h < 0) h += 1;
+      
+      // Saturation static multiplier
+      s = Math.min(1, s * params.saturation);
+      
+      // Brightness and Contrast
+      v = v * params.brightness;
+      v = (v - 0.5) * params.contrast + 0.5;
+      v = Math.max(0, Math.min(1, v));
+
+      // 1. Psychedelic Color (LFO affected)
       h = (h * params.hueMult + currHueShift) % 1;
       if (h < 0) h += 1;
       s = Math.min(1, s * params.satMult);
@@ -177,7 +219,7 @@ export class FXProcessor {
       if (params.warpType === 'ripple') {
         const step = Math.max(1, Math.floor(height / 200)); 
         for (let y = 0; y < height; y += step) {
-          const xOffset = Math.sin(y / 40 + phi * 2) * params.warpIntensity;
+          const xOffset = Math.sin(y / 40 + phiGlobal * 2) * params.warpIntensity;
           this.ctx.drawImage(this.warpCanvas, 0, y, width, step, xOffset, y, width, step);
         }
       } else if (params.warpType === 'bulge') {
@@ -186,7 +228,7 @@ export class FXProcessor {
          const step = Math.max(2, Math.floor(height / 100));
          for (let y = 0; y < height; y += step) {
             const distY = Math.abs(y - centerY) / centerY;
-            const bulge = Math.cos(distY * Math.PI / 2) * (params.warpIntensity / 100) * Math.sin(phi);
+            const bulge = Math.cos(distY * Math.PI / 2) * (params.warpIntensity / 100) * Math.sin(phiGlobal);
             const scale = 1 + bulge;
             const drawWidth = width * scale;
             const xPos = (width - drawWidth) / 2;
