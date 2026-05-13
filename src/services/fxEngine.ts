@@ -153,6 +153,10 @@ export class FXProcessor {
       let r = data[i];
       let g = data[i+1];
       let b = data[i+2];
+      let a = data[i+3];
+
+      // Skip processing for fully transparent pixels to preserve transparency and improve performance
+      if (a === 0) continue;
 
       if (params.invert) {
         r = 255 - r;
@@ -206,6 +210,9 @@ export class FXProcessor {
         data[i+1] = dg;
         data[i+2] = db;
       }
+      
+      // Preserve original alpha
+      data[i+3] = a;
     }
 
     this.ctx.putImageData(imageData, 0, 0);

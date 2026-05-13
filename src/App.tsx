@@ -149,6 +149,8 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
+  const [exportStatus, setExportStatus] = useState<string>("");
+  const [exportError, setExportError] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string>("");
   const [expandedId, setExpandedId] = useState<string | null>("glitch");
   const [leftRailOpen, setLeftRailOpen] = useState(() => window.innerWidth >= 1024);
@@ -279,9 +281,14 @@ export default function App() {
     if (!image) return;
     setExporting(true);
     setExportProgress(0);
+    setExportStatus("Initializing Exporter...");
+    setExportError(null);
 
     try {
+      setExportStatus("Loading FFmpeg Core...");
       await videoExportService.load();
+      
+      setExportStatus("Generating Frames...");
       const settings: ExportSettings = {
         format,
         duration: 4,
@@ -294,19 +301,26 @@ export default function App() {
         fxProcessor,
         params,
         settings,
-        (p) => setExportProgress(p)
+        (p) => {
+          setExportProgress(p);
+          if (p < 0.8) setExportStatus("Rendering Frames...");
+          else if (p < 1) setExportStatus("Encoding File...");
+          else setExportStatus("Complete!");
+        }
       );
 
+      setExportStatus("Downloading...");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `PsydeFX-${Date.now()}.${format}`;
       a.click();
+      
+      setTimeout(() => setExporting(false), 1000);
     } catch (err) {
       console.error(err);
-      alert("Export failed. Please check console.");
-    } finally {
-      setExporting(false);
+      setExportError(err instanceof Error ? err.message : "An unknown error occurred during export.");
+      setExportStatus("Failed");
     }
   };
 
@@ -614,25 +628,55 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+              className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md"
             >
               <div className={cn(
-                "flex flex-col items-center p-8 rounded-2xl border shadow-2xl w-full max-w-sm",
-                isDayMode ? "bg-white border-slate-200" : "bg-[#121214] border-white/10"
+                "flex flex-col items-center p-8 rounded-3xl border shadow-2xl w-full max-w-sm mx-4",
+                isDayMode ? "bg-white border-slate-200" : "bg-[#0a0a0c] border-white/10"
               )}>
-                 <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mb-4" />
-                 <h3 className={cn("font-semibold text-sm mb-1", isDayMode ? "text-slate-900" : "text-white")}>
-                   Rendering / {Math.round(exportProgress * 100)}%
-                 </h3>
-                 <p className={cn("text-xs", isDayMode ? "text-slate-500" : "text-slate-400")}>
-                   Please wait while we encode the file...
-                 </p>
-                 <div className="w-full h-1 bg-slate-100 dark:bg-white/10 rounded-full mt-5 overflow-hidden">
-                    <div 
-                      className="h-full bg-indigo-500 rounded-full transition-all duration-300 ease-out" 
-                      style={{ width: `${exportProgress * 100}%`}} 
-                    />
-                 </div>
+                 {exportError ? (
+                   <>
+                     <XCircle className="w-12 h-12 text-pink-500 mb-4" />
+                     <h3 className={cn("font-black text-lg mb-2", isDayMode ? "text-slate-900" : "text-white")}>
+                       Export Failed
+                     </h3>
+                     <p className={cn("text-xs text-center mb-6 opacity-70", isDayMode ? "text-slate-500" : "text-slate-400")}>
+                       {exportError.includes("SharedArrayBuffer") 
+                         ? "This browser requires 'Open in new tab' to export video/GIF due to security restrictions." 
+                         : exportError}
+                     </p>
+                     <button
+                       onClick={() => setExporting(false)}
+                       className={cn(
+                         "px-6 py-2 rounded-xl text-sm font-black transition-all",
+                         isDayMode ? "bg-indigo-950 text-white" : "bg-cyan-400 text-black shadow-[0_0_15px_rgba(34,211,238,0.5)]"
+                       )}
+                     >
+                       Close
+                     </button>
+                   </>
+                 ) : (
+                   <>
+                     <Loader2 className={cn("w-10 h-10 animate-spin mb-4", isDayMode ? "text-indigo-600" : "text-cyan-400")} />
+                     <h3 className={cn("font-black text-lg mb-1 uppercase tracking-wider", isDayMode ? "text-slate-900" : "text-white")}>
+                       {exportStatus}
+                     </h3>
+                     <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-6 opacity-50", isDayMode ? "text-slate-500" : "text-slate-400")}>
+                       {Math.round(exportProgress * 100)}% Complete
+                     </p>
+                     
+                     <div className="w-full h-2 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden mb-2">
+                        <motion.div 
+                          className={cn("h-full rounded-full transition-all duration-300", isDayMode ? "bg-indigo-600" : "bg-cyan-400")} 
+                          animate={{ width: `${exportProgress * 100}%` }}
+                        />
+                     </div>
+                     <p className="text-[9px] text-center opacity-40 leading-relaxed">
+                       Psychedelics are complex. <br/>
+                       Please do not close this tab.
+                     </p>
+                   </>
+                 )}
               </div>
             </motion.div>
           )}

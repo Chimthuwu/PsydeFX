@@ -50,16 +50,34 @@ export class VideoExportService {
 
     // 2. Encode
     const outputName = `output.${settings.format}`;
-    const outputArgs = settings.format === 'mp4' 
-      ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', settings.quality.toString()]
-      : [];
+    
+    if (settings.format === 'gif') {
+      // High quality GIF generation with palette preservation for transparency
+      await this.ffmpeg.exec([
+        '-i', 'frame_%05d.png',
+        '-vf', 'palettegen=reserve_transparent=1',
+        'palette.png'
+      ]);
+      await this.ffmpeg.exec([
+        '-framerate', settings.fps.toString(),
+        '-i', 'frame_%05d.png',
+        '-i', 'palette.png',
+        '-lavfi', 'paletteuse=alpha_threshold=128',
+        outputName
+      ]);
+      await this.ffmpeg.deleteFile('palette.png');
+    } else {
+      const outputArgs = settings.format === 'mp4' 
+        ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', settings.quality.toString()]
+        : [];
 
-    await this.ffmpeg.exec([
-      '-framerate', settings.fps.toString(),
-      '-i', 'frame_%05d.png',
-      ...outputArgs,
-      outputName
-    ]);
+      await this.ffmpeg.exec([
+        '-framerate', settings.fps.toString(),
+        '-i', 'frame_%05d.png',
+        ...outputArgs,
+        outputName
+      ]);
+    }
 
     const data = await this.ffmpeg.readFile(outputName);
     onProgress(1);
