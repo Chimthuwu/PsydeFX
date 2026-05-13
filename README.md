@@ -1,20 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 🌈 PsydeFX Studio
 
-# Run and deploy your AI Studio app
+<p align="center">
+  <img src="https://i.ibb.co/qF3hKxTQ/Icon3.png" width="150" alt="PsydeFX Icon">
+</p>
 
-This contains everything you need to run your app locally.
+<p align="center">
+  <strong>The ultimate high-fidelity psychedelic visual effects processor.</strong><br />
+  Transform static photos into mind-bending animated GIFs and videos instantly.
+</p>
 
-View your app in AI Studio: https://ai.studio/apps/b5dbfd29-71d3-41b1-a146-cdb47e68a390
+---
 
-## Run Locally
+## 🌀 See it in Action
 
-**Prerequisites:**  Node.js
+![PsydeFX Demo](https://i.ibb.co/VYrYGqxp/psyhdefx.gif)
 
+## ✨ What is PsydeFX?
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+**PsydeFX Studio** is a professional-grade visual engine designed to turn ordinary images into extraordinary digital experiences. By combining GPU-accelerated liquid warping, glitch artifacts, and RGB channel manipulation, PsydeFX allows creators to generate high-fidelity psychedelic loops without needing complex video editing software.
+
+### 🧪 Key Features
+- **Liquid Warp Engine:** Create organic, melting flow effects that breathe life into static pixels.
+- **Glitch & Feedback:** Inject digital chaos with customizable glitch filters and signal interference.
+- **High-Fidelity Exports:** Render your creations directly to high-quality **GIFs** or **MP4 videos**.
+- **Instant Preview:** Real-time processing allows you to see every tweak as you make it.
+- **PWA Optimized:** Fully responsive and installable for a seamless desktop or mobile experience.
+
+---
+
+## 🛠️ Built With
+
+- **React + TypeScript** - For a robust, type-safe UI.
+- **Vite** - Lightning-fast build tooling and HMR.
+- **WebGL / Canvas API** - High-performance visual processing.
+- **Service Workers** - Offline-ready PWA functionality.
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) (Latest LTS recommended)
+- npm or yarn
+
+### Installation
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/your-username/psydefx-studio.git
+   cd psydefx-studio
