@@ -43,4 +43,6 @@ export interface ExportSettings {
   fps: number;
   scale: number;
   quality: number;
+  gifColors?: number;
+  gifDither?: 'bayer' | 'floyd_steinberg' | 'sierra2' | 'none';
 }

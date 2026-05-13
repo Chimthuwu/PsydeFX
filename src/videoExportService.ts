@@ -52,17 +52,20 @@ export class VideoExportService {
     const outputName = `output.${settings.format}`;
     
     if (settings.format === 'gif') {
-      // High quality GIF generation with palette preservation for transparency
+      // Optimized GIF generation with configurable palette and dithering
+      const maxColors = settings.gifColors || 256;
+      const dither = settings.gifDither || 'sierra2';
+
       await this.ffmpeg.exec([
         '-i', 'frame_%05d.png',
-        '-vf', 'palettegen=reserve_transparent=1',
+        '-vf', `palettegen=reserve_transparent=1:max_colors=${maxColors}`,
         'palette.png'
       ]);
       await this.ffmpeg.exec([
         '-framerate', settings.fps.toString(),
         '-i', 'frame_%05d.png',
         '-i', 'palette.png',
-        '-lavfi', 'paletteuse=alpha_threshold=128',
+        '-lavfi', `paletteuse=alpha_threshold=128:dither=${dither}`,
         outputName
       ]);
       await this.ffmpeg.deleteFile('palette.png');

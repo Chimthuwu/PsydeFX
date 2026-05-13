@@ -151,6 +151,7 @@ export default function App() {
   const [exportProgress, setExportProgress] = useState(0);
   const [exportStatus, setExportStatus] = useState<string>("");
   const [exportError, setExportError] = useState<string | null>(null);
+  const [gifQuality, setGifQuality] = useState<'high' | 'medium' | 'low'>('high');
   const [activePreset, setActivePreset] = useState<string>("");
   const [expandedId, setExpandedId] = useState<string | null>("glitch");
   const [leftRailOpen, setLeftRailOpen] = useState(() => window.innerWidth >= 1024);
@@ -295,6 +296,8 @@ export default function App() {
         fps: 24,
         scale: 1,
         quality: 23,
+        gifColors: gifQuality === 'high' ? 256 : gifQuality === 'medium' ? 128 : 64,
+        gifDither: gifQuality === 'low' ? 'bayer' : 'sierra2',
       };
 
       const blob = await videoExportService.export(
@@ -959,6 +962,28 @@ export default function App() {
                     >
                       Export as GIF Animation
                     </button>
+                    
+                    <div className="px-4 py-3 space-y-2">
+                       <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
+                         GIF Optimization
+                       </span>
+                       <div className="flex gap-1">
+                          {(['high', 'medium', 'low'] as const).map(q => (
+                            <button
+                              key={q}
+                              onClick={() => setGifQuality(q)}
+                              className={cn(
+                                "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
+                                gifQuality === q
+                                  ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
+                                  : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
+                              )}
+                            >
+                              {q}
+                            </button>
+                          ))}
+                       </div>
+                    </div>
                     <div className={cn("h-px my-1", isDayMode ? "bg-indigo-950/10" : "bg-fuchsia-500/20")} />
                     <button
                       onClick={handleExportStill}
