@@ -1,7 +1,7 @@
 # 🌈 PsydeFX Studio
 
 <p align="center">
-  <img src="https://i.ibb.co/qF3hKxTQ/Icon3.png" width="150" alt="PsydeFX Icon">
+  <img src="https://i.ibb.co/qF3hKxTQ/Icon3.png" width="120" alt="PsydeFX Icon">
 </p>
 
 <p align="center">
@@ -13,10 +13,7 @@
 
 ## 🌀 Visual Demonstration
 
-<p align="center">
-  <img src="https://i.ibb.co/wh3hqz7r/psyhdefx.gif" width="100%" alt="PsydeFX Studio Demo">
-</p>
-
+ <img src="https://i.ibb.co/DDgkcXK7/ezgif-com-optimize.gif">
 ---
 
 ## ✨ Overview
