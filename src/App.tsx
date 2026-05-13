@@ -857,7 +857,7 @@ export default function App() {
             >
               <Upload className="w-5 h-5" />
               Load Media
-              <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
+              <input type="file" className="hidden" accept="image/*" onChange={handleUpload} />
             </label>
           ) : (
             <>
