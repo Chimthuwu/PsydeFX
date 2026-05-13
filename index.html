@@ -18,6 +18,15 @@
     <meta property="twitter:description" content="Professional-grade psychedelic visuals from simple photos. High-fidelity glitch, liquid warp, and RGB shifts." />
     <meta property="twitter:image" content="https://i.ibb.co/qF3hKxTQ/Icon3.png" />
 
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0a0a0c" />
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js');
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
