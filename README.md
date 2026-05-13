@@ -19,7 +19,7 @@
 ## 🌀 Visual Demonstration
 
  <img src="https://i.ibb.co/DDgkcXK7/ezgif-com-optimize.gif">
----
+
 
 ## ✨ Overview
 
