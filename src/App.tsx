@@ -159,12 +159,17 @@ export default function App() {
   const [showExportOptions, setShowExportOptions] = useState(false);
 
   const [isDayMode, setIsDayMode] = useState(() => {
-    const saved = localStorage.getItem("vibe-fx-theme");
+    const saved = localStorage.getItem("psydefx-theme");
     return saved ? saved === "day" : false; // Default to dark mode for pro app
   });
 
+  const toggleTheme = () => {
+    const newMode = !isDayMode;
+    setIsDayMode(newMode);
+    localStorage.setItem("psydefx-theme", newMode ? "day" : "night");
+  };
+
   useEffect(() => {
-    localStorage.setItem("vibe-fx-theme", isDayMode ? "day" : "night");
     document.documentElement.className = isDayMode ? "light" : "dark";
   }, [isDayMode]);
 
@@ -470,7 +475,7 @@ export default function App() {
               isDayMode ? "border-white/50" : "border-fuchsia-500/20"
             )}>
               <button
-                onClick={() => setIsDayMode(!isDayMode)}
+                onClick={toggleTheme}
                 className={cn(
                   "w-full flex justify-center items-center gap-3 px-4 py-3 rounded-full text-sm font-bold transition-all",
                   isDayMode ? "bg-white/30 text-indigo-950 hover:bg-white/50 hover:kawaii-shadow" : "bg-fuchsia-900/30 text-fuchsia-100 hover:bg-fuchsia-800/50 hover:synthwave-shadow border border-fuchsia-500/20"

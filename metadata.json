@@ -1,6 +1,6 @@
 {
-  "name": "VibeFX Studio",
-  "description": "Transform static photos into mesmerizing animated GIFs and MP4 videos with psychedelic filters, RGB shifts, and liquid warp effects.",
+  "name": "PsydeFX Studio",
+  "description": "High-fidelity psychedelic visual effects processor. Transform photos into mesmerizing animated GIFs and videos with glitch effects and liquid warp.",
   "requestFramePermissions": [],
   "majorCapabilities": ["image_processing", "video_generation"]
 }
