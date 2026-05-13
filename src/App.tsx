@@ -21,7 +21,7 @@ function InspectorSlider({ label, value, min, max, step = 1, onChange, suffix = 
   const percentage = ((value - min) / (max - min)) * 100;
   return (
     <div className="flex flex-col gap-2 w-full">
-      <div className={cn("flex justify-between items-center text-xs font-black tracking-wide", isDayMode ? "text-indigo-800" : "text-fuchsia-200")}>
+      <div className={cn("flex justify-between items-center text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>
         <span>{label}</span>
         <span className="font-mono">
           {value}{suffix}
@@ -38,12 +38,12 @@ function InspectorSlider({ label, value, min, max, step = 1, onChange, suffix = 
           "w-full h-3 rounded-full appearance-none cursor-pointer outline-none transition-all",
           "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg",
           isDayMode 
-             ? "bg-pink-100 [&::-webkit-slider-thumb]:bg-gradient-to-br [&::-webkit-slider-thumb]:from-pink-400 [&::-webkit-slider-thumb]:to-amber-300" 
+             ? "bg-white/30 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-indigo-950" 
              : "bg-fuchsia-950/50 border border-fuchsia-500/20 [&::-webkit-slider-thumb]:bg-cyan-400 [&::-webkit-slider-thumb]:shadow-[0_0_15px_rgba(34,211,238,0.8)]"
         )}
         style={{
           background: isDayMode 
-             ? `linear-gradient(to right, #f472b6 ${percentage}%, #fce7f3 ${percentage}%)`
+             ? `linear-gradient(to right, #1e1b4b ${percentage}%, rgba(255, 255, 255, 0.3) ${percentage}%)`
              : `linear-gradient(to right, #22d3ee ${percentage}%, rgba(88,28,135,0.3) ${percentage}%)`
         }}
       />
@@ -58,8 +58,8 @@ function InspectorToggle({ active, onChange, isDayMode }: any) {
       className={cn(
         "w-12 h-6 rounded-full transition-all relative border-2",
         active 
-          ? (isDayMode ? "bg-gradient-to-r from-pink-400 to-amber-300 border-transparent kawaii-shadow" : "bg-cyan-500 border-transparent synthwave-shadow") 
-          : (isDayMode ? "bg-white border-pink-200" : "bg-fuchsia-950/50 border-fuchsia-500/20")
+          ? (isDayMode ? "bg-indigo-950 border-transparent kawaii-shadow" : "bg-cyan-500 border-transparent synthwave-shadow") 
+          : (isDayMode ? "bg-white/20 border-white/40" : "bg-fuchsia-950/50 border-fuchsia-500/20")
       )}
     >
       <div
@@ -96,7 +96,7 @@ function InspectorModule({
     <div className={cn(
       "border-b transition-colors",
       isDayMode ? "border-white/50" : "border-fuchsia-500/20",
-      expanded && (isDayMode ? "bg-white/30" : "bg-fuchsia-900/10")
+      expanded && (isDayMode ? "bg-white/20" : "bg-fuchsia-900/10")
     )}>
       <div className="flex items-center justify-between p-4 select-none">
         <button 
@@ -106,16 +106,16 @@ function InspectorModule({
           <div className={cn(
             "p-2 rounded-xl transition-all shadow-sm",
             active 
-              ? (isDayMode ? "bg-pink-100 text-pink-600 border border-pink-200" : "bg-cyan-900/50 text-cyan-300 border border-cyan-500/30")
-              : (isDayMode ? "bg-white text-indigo-400 border border-indigo-100 group-hover:scale-105" : "bg-fuchsia-950/50 text-fuchsia-400 border border-fuchsia-500/20 group-hover:scale-105")
+              ? (isDayMode ? "bg-white text-indigo-950 border border-white" : "bg-cyan-900/50 text-cyan-300 border border-cyan-500/30")
+              : (isDayMode ? "bg-white/40 text-indigo-900/60 border border-white/40 group-hover:scale-105" : "bg-fuchsia-950/50 text-fuchsia-400 border border-fuchsia-500/20 group-hover:scale-105")
           )}>
             <Icon className="w-4 h-4" />
           </div>
           <span className={cn(
             "text-sm font-bold tracking-tight transition-colors",
             active 
-              ? (isDayMode ? "text-indigo-900" : "text-cyan-300")
-              : (isDayMode ? "text-indigo-500" : "text-fuchsia-300")
+              ? (isDayMode ? "text-indigo-950" : "text-cyan-300")
+              : (isDayMode ? "text-indigo-900/60" : "text-fuchsia-300")
           )}>
             {label}
           </span>
@@ -309,11 +309,27 @@ export default function App() {
     }
   };
 
+  const handleExportStill = () => {
+    if (!canvasRef.current || !image) return;
+    try {
+      const dataUrl = canvasRef.current.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `PsydeFX-Still-${Date.now()}.png`;
+      a.click();
+      setShowExportOptions(false);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const isDayModeState = isDayMode; // for use in motion components
+
   return (
     <div
       className={cn(
         "flex h-screen w-full overflow-hidden transition-colors duration-300 relative",
-        isDayMode ? "light-gradient-bg text-indigo-900 font-sans" : "dark-gradient-bg text-fuchsia-50 font-mono"
+        isDayMode ? "light-gradient-bg text-indigo-950 font-sans" : "dark-gradient-bg text-fuchsia-50 font-mono"
       )}
     >
       {/* Floating PIP Window */}
@@ -367,12 +383,28 @@ export default function App() {
             )}>
               <div className="flex items-center gap-2">
                 <div className={cn(
-                  "w-8 h-8 rounded-2xl flex items-center justify-center shadow-lg",
-                  isDayMode ? "bg-gradient-to-br from-pink-400 to-amber-300 text-white kawaii-shadow" : "bg-gradient-to-br from-fuchsia-600 to-cyan-500 text-white synthwave-shadow"
+                  "w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden relative group cursor-pointer transition-all hover:scale-110 active:scale-95",
+                  isDayMode ? "bg-white text-indigo-950 kawaii-shadow" : "bg-gradient-to-br from-fuchsia-600 to-cyan-500 synthwave-shadow"
                 )}>
-                  <Sparkles className="w-4 h-4" />
+                  {/* Psychedelic swirl background */}
+                  <div className="absolute inset-0 opacity-20 mix-blend-overlay">
+                    <svg viewBox="0 0 100 100" className="w-full h-full animate-[spin_10s_linear_infinite]">
+                      <defs>
+                        <linearGradient id="swirlGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor={isDayMode ? "#000" : "#fff"} stopOpacity="0.5" />
+                          <stop offset="100%" stopColor={isDayMode ? "#000" : "#fff"} stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M50,10 A40,40 0 0,1 90,50 A40,40 0 0,1 50,90 A40,40 0 0,1 10,50 A40,40 0 0,1 50,10" fill="none" stroke="url(#swirlGrad)" strokeWidth="8" strokeDasharray="20 10" />
+                      <path d="M50,20 A30,30 0 0,0 20,50 A30,30 0 0,0 50,80 A30,30 0 0,0 80,50 A30,30 0 0,0 50,20" fill="none" stroke="url(#swirlGrad)" strokeWidth="6" strokeDasharray="15 5" />
+                    </svg>
+                  </div>
+                  <span className={cn(
+                    "relative z-10 text-[10px] font-black italic drop-shadow-md tracking-tighter leading-none",
+                    isDayMode ? "text-indigo-950" : "text-white"
+                  )}>Psyde</span>
                 </div>
-                <h1 className={cn("font-black tracking-tight text-xl mb-0.5", isDayMode ? "text-indigo-900" : "text-cyan-400 neon-text-dark")}>PsydeFX</h1>
+                <h1 className={cn("font-black tracking-tight text-xl mb-0.5", isDayMode ? "text-indigo-950" : "text-cyan-400 neon-text-dark")}>PsydeFX</h1>
               </div>
             </div>
 
@@ -382,7 +414,7 @@ export default function App() {
                 <div className="px-5 mb-4 mt-2">
                   <span className={cn(
                     "text-xs uppercase tracking-widest font-black opacity-60",
-                    isDayMode ? "text-indigo-900" : "text-fuchsia-300"
+                    isDayMode ? "text-indigo-950" : "text-fuchsia-300"
                   )}>
                     Library
                   </span>
@@ -395,8 +427,8 @@ export default function App() {
                       className={cn(
                         "w-full flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-bold transition-all group",
                         activePreset === p.id
-                          ? (isDayMode ? "bg-white text-pink-600 kawaii-shadow scale-[1.02]" : "bg-fuchsia-900/40 border border-fuchsia-500/50 text-cyan-300 synthwave-shadow scale-[1.02]")
-                          : (isDayMode ? "text-indigo-600/70 hover:bg-white/50 hover:text-indigo-900" : "text-fuchsia-200/60 hover:bg-fuchsia-900/30 hover:text-fuchsia-100")
+                          ? (isDayMode ? "bg-white text-indigo-950 kawaii-shadow scale-[1.02]" : "bg-fuchsia-900/40 border border-fuchsia-500/50 text-cyan-300 synthwave-shadow scale-[1.02]")
+                          : (isDayMode ? "text-indigo-950/70 hover:bg-white/40 hover:text-indigo-950" : "text-fuchsia-200/60 hover:bg-fuchsia-900/30 hover:text-fuchsia-100")
                       )}
                     >
                       <Layers className={cn(
@@ -421,7 +453,7 @@ export default function App() {
                 onClick={() => setIsDayMode(!isDayMode)}
                 className={cn(
                   "w-full flex justify-center items-center gap-3 px-4 py-3 rounded-full text-sm font-bold transition-all",
-                  isDayMode ? "bg-white/60 text-indigo-900 hover:bg-white hover:kawaii-shadow" : "bg-fuchsia-900/30 text-fuchsia-100 hover:bg-fuchsia-800/50 hover:synthwave-shadow border border-fuchsia-500/20"
+                  isDayMode ? "bg-white/30 text-indigo-950 hover:bg-white/50 hover:kawaii-shadow" : "bg-fuchsia-900/30 text-fuchsia-100 hover:bg-fuchsia-800/50 hover:synthwave-shadow border border-fuchsia-500/20"
                 )}
               >
                 {isDayMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -512,11 +544,11 @@ export default function App() {
                   </div>
                   <h3 className={cn(
                     "text-2xl font-black mb-2 tracking-tight",
-                    isDayMode ? "text-indigo-900" : "text-cyan-300 neon-text-dark"
+                    isDayMode ? "text-indigo-950" : "text-cyan-300 neon-text-dark"
                   )}>Upload Media</h3>
                   <p className={cn(
                     "text-sm text-center font-medium opacity-80",
-                    isDayMode ? "text-indigo-700" : "text-fuchsia-200"
+                    isDayMode ? "text-indigo-900/80" : "text-fuchsia-200"
                   )}>
                     Drag and drop or click to browse
                   </p>
@@ -633,13 +665,13 @@ export default function App() {
               "h-16 px-6 flex items-center justify-between border-b shrink-0",
               isDayMode ? "border-white/50" : "border-fuchsia-500/20"
             )}>
-              <span className={cn("text-base font-black tracking-widest uppercase", isDayMode ? "text-indigo-900" : "text-fuchsia-300")}>Inspector</span>
+              <span className={cn("text-base font-black tracking-widest uppercase", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Inspector</span>
               <button
                 onClick={() => setParams(DEFAULT_PARAMS)}
                 className={cn(
                   "text-[10px] uppercase font-bold tracking-widest px-3 py-1.5 rounded-full transition-all border-2",
                   isDayMode 
-                    ? "text-indigo-500 hover:text-indigo-800 hover:bg-white border-indigo-200 hover:border-pink-300 kawaii-shadow" 
+                    ? "text-indigo-950 hover:bg-white/40 border-indigo-950/20 hover:border-indigo-950/40 kawaii-shadow" 
                     : "text-fuchsia-400 hover:text-cyan-300 hover:bg-fuchsia-900/50 border-fuchsia-500/30 hover:border-cyan-400/50 synthwave-shadow"
                 )}
               >
@@ -706,11 +738,11 @@ export default function App() {
                 isDayMode={isDayMode}
               >
                  <div className="flex items-center justify-between mt-2 mb-6">
-                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-800" : "text-fuchsia-200")}>Invert Spectrum</span>
+                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>Invert Spectrum</span>
                     <InspectorToggle active={params.invert} onChange={() => setParams({...params, invert: !params.invert})} isDayMode={isDayMode} />
                  </div>
                  <div className="space-y-3">
-                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-800" : "text-fuchsia-200")}>Codec Quality</span>
+                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>Codec Quality</span>
                     <div className="flex gap-2">
                       {[1, 0.75, 0.5, 0.25].map((q) => (
                         <button
@@ -719,8 +751,8 @@ export default function App() {
                           className={cn(
                             "flex-1 py-1.5 text-xs font-black rounded-lg border-2 transition-all shadow-sm",
                             params.vhsCodecQuality === q
-                              ? (isDayMode ? "bg-pink-100 border-pink-400 text-pink-700 shadow-md scale-105" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] scale-105")
-                              : (isDayMode ? "bg-white border-indigo-100 text-indigo-400 hover:bg-indigo-50 hover:text-indigo-600" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-400 hover:border-fuchsia-500/50 hover:text-fuchsia-200")
+                              ? (isDayMode ? "bg-white border-indigo-950 text-indigo-950 shadow-md scale-105" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] scale-105")
+                              : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60 hover:bg-white/60 hover:text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-400 hover:border-fuchsia-500/50 hover:text-fuchsia-200")
                           )}
                         >
                           {Math.round(q * 100)}%
@@ -740,7 +772,7 @@ export default function App() {
                 isDayMode={isDayMode}
               >
                  <div className="space-y-3 mb-6">
-                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-800" : "text-fuchsia-200")}>Topology</span>
+                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>Topology</span>
                     <div className="flex gap-2">
                       {["none", "ripple", "bulge"].map((type) => (
                         <button
@@ -749,8 +781,8 @@ export default function App() {
                           className={cn(
                             "flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg border-2 transition-all shadow-sm",
                             params.warpType === type
-                              ? (isDayMode ? "bg-pink-100 border-pink-400 text-pink-700 shadow-md scale-105" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] scale-105")
-                              : (isDayMode ? "bg-white border-indigo-100 text-indigo-400 hover:bg-indigo-50 hover:text-indigo-600" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-400 hover:border-fuchsia-500/50 hover:text-fuchsia-200")
+                              ? (isDayMode ? "bg-white border-indigo-950 text-indigo-950 shadow-md scale-105" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] scale-105")
+                              : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60 hover:bg-white/60 hover:text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-400 hover:border-fuchsia-500/50 hover:text-fuchsia-200")
                           )}
                         >
                           {type}
@@ -786,7 +818,7 @@ export default function App() {
                     onChange={(v: number) => setParams({ ...params, hueShift: v })} isDayMode={isDayMode}
                  />
                  <div className="flex items-center justify-between mt-4 rounded">
-                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-800" : "text-fuchsia-200")}>Molecular Pulse</span>
+                    <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>Molecular Pulse</span>
                     <InspectorToggle active={params.fadePulse} onChange={() => setParams({...params, fadePulse: !params.fadePulse})} isDayMode={isDayMode} />
                  </div>
               </InspectorModule>
@@ -806,7 +838,7 @@ export default function App() {
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     className={cn(
                       "absolute bottom-full left-4 right-4 mb-4 p-2 rounded-2xl border-2 shadow-2xl flex flex-col gap-1 backdrop-blur-xl",
-                      isDayMode ? "bg-white/90 border-pink-200 kawaii-shadow" : "bg-fuchsia-950/90 border-cyan-400/50 synthwave-shadow"
+                      isDayMode ? "bg-white/90 border-white/40 kawaii-shadow" : "bg-fuchsia-950/90 border-cyan-400/50 synthwave-shadow"
                     )}
                   >
                     <button
@@ -827,6 +859,24 @@ export default function App() {
                     >
                       Export as GIF Animation
                     </button>
+                    <div className={cn("h-px my-1", isDayMode ? "bg-indigo-950/10" : "bg-fuchsia-500/20")} />
+                    <button
+                      onClick={handleExportStill}
+                      disabled={isPlaying}
+                      className={cn(
+                        "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all flex items-center justify-between group/still",
+                        isPlaying 
+                          ? "opacity-50 cursor-not-allowed grayscale" 
+                          : (isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100")
+                      )}
+                    >
+                      <span>Export Still Image</span>
+                      {isPlaying && (
+                        <span className="text-[10px] uppercase tracking-tighter opacity-70 group-hover/still:opacity-100">
+                          Pause to enable
+                        </span>
+                      )}
+                    </button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -837,7 +887,7 @@ export default function App() {
                 className={cn(
                   "w-full flex justify-center items-center gap-3 py-3 rounded-2xl text-base font-black shadow-lg transition-all disabled:opacity-50 border-2 disabled:scale-100",
                   isDayMode 
-                    ? "bg-gradient-to-r from-pink-400 to-amber-300 border-transparent text-white hover:scale-105 kawaii-shadow active:scale-[0.98]" 
+                    ? "bg-white border-transparent text-indigo-950 hover:scale-105 kawaii-shadow active:scale-[0.98]" 
                     : "bg-cyan-400 border-transparent text-fuchsia-950 hover:scale-105 synthwave-shadow active:scale-[0.98]"
                 )}
               >

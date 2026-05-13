@@ -8,7 +8,7 @@
 
 @layer utilities {
   .light-gradient-bg {
-    background: linear-gradient(135deg, #fce7f3 0%, #fffbeb 100%); /* Pale lavender to pale cream/baby pink */
+    background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); /* cyan-400 to cyan-500 */
   }
   
   .dark-gradient-bg {
@@ -20,7 +20,7 @@
   }
 
   .kawaii-shadow {
-    box-shadow: 0 10px 40px -10px rgba(244, 114, 182, 0.5);
+    box-shadow: 0 10px 40px -10px rgba(8, 145, 178, 0.4);
   }
 
   .synthwave-shadow {
@@ -34,8 +34,8 @@
   }
 
   .glass-panel-light {
-    background: rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.4);
   }
 }
