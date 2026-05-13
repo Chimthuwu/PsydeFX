@@ -151,7 +151,7 @@ export default function App() {
   const [exportProgress, setExportProgress] = useState(0);
   const [exportStatus, setExportStatus] = useState<string>("");
   const [exportError, setExportError] = useState<string | null>(null);
-  const [gifQuality, setGifQuality] = useState<'high' | 'medium' | 'low'>('high');
+  const [gifQuality, setGifQuality] = useState<'none' | 'high' | 'medium' | 'low'>('none');
   const [activePreset, setActivePreset] = useState<string>("");
   const [expandedId, setExpandedId] = useState<string | null>("glitch");
   const [leftRailOpen, setLeftRailOpen] = useState(() => window.innerWidth >= 1024);
@@ -290,14 +290,16 @@ export default function App() {
       await videoExportService.load();
       
       setExportStatus("Generating Frames...");
+      
+      const isGif = format === 'gif';
       const settings: ExportSettings = {
         format,
         duration: 4,
-        fps: 24,
-        scale: 1,
+        fps: isGif ? (gifQuality === 'low' ? 12 : gifQuality === 'medium' ? 15 : gifQuality === 'high' ? 18 : 24) : 24,
+        scale: isGif ? (gifQuality === 'low' ? 0.5 : gifQuality === 'medium' ? 0.75 : 1) : 1,
         quality: 23,
-        gifColors: gifQuality === 'high' ? 256 : gifQuality === 'medium' ? 128 : 64,
-        gifDither: gifQuality === 'low' ? 'bayer' : 'sierra2',
+        gifColors: gifQuality === 'low' ? 64 : gifQuality === 'medium' ? 128 : 256,
+        gifDither: gifQuality === 'none' ? 'sierra2' : (gifQuality === 'low' ? 'bayer' : 'sierra2'),
       };
 
       const blob = await videoExportService.export(
@@ -964,11 +966,19 @@ export default function App() {
                     </button>
                     
                     <div className="px-4 py-3 space-y-2">
-                       <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
-                         GIF Optimization
-                       </span>
+                       <div className="flex items-center justify-between">
+                         <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
+                           GIF Optimization
+                         </span>
+                         <span className={cn("text-[8px] font-bold opacity-40 uppercase", isDayMode ? "text-indigo-950" : "text-white")}>
+                           Discord Limit: 10MB
+                         </span>
+                       </div>
+                       <p className={cn("text-[9px] leading-tight opacity-50", isDayMode ? "text-indigo-900" : "text-white/70")}>
+                         Reduces resolution, frame rate, and colors to shrink filesize.
+                       </p>
                        <div className="flex gap-1">
-                          {(['high', 'medium', 'low'] as const).map(q => (
+                          {(['none', 'high', 'medium', 'low'] as const).map(q => (
                             <button
                               key={q}
                               onClick={() => setGifQuality(q)}
@@ -979,7 +989,7 @@ export default function App() {
                                   : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
                               )}
                             >
-                              {q}
+                              {q === 'none' ? 'Off' : q}
                             </button>
                           ))}
                        </div>

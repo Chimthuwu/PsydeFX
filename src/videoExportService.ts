@@ -50,22 +50,36 @@ export class VideoExportService {
 
     // 2. Encode
     const outputName = `output.${settings.format}`;
+    const scaleFilter = settings.scale && settings.scale !== 1 
+      ? `scale=iw*${settings.scale}:-1` 
+      : null;
     
     if (settings.format === 'gif') {
       // Optimized GIF generation with configurable palette and dithering
       const maxColors = settings.gifColors || 256;
       const dither = settings.gifDither || 'sierra2';
+      
+      const paletteFilters = [
+        scaleFilter,
+        `palettegen=reserve_transparent=1:max_colors=${maxColors}`
+      ].filter(Boolean).join(',');
 
       await this.ffmpeg.exec([
         '-i', 'frame_%05d.png',
-        '-vf', `palettegen=reserve_transparent=1:max_colors=${maxColors}`,
+        '-vf', paletteFilters,
         'palette.png'
       ]);
+
+      const useFilters = [
+        scaleFilter,
+        `paletteuse=alpha_threshold=128:dither=${dither}`
+      ].filter(Boolean).join(',');
+
       await this.ffmpeg.exec([
         '-framerate', settings.fps.toString(),
         '-i', 'frame_%05d.png',
         '-i', 'palette.png',
-        '-lavfi', `paletteuse=alpha_threshold=128:dither=${dither}`,
+        '-lavfi', useFilters,
         outputName
       ]);
       await this.ffmpeg.deleteFile('palette.png');
@@ -73,10 +87,13 @@ export class VideoExportService {
       const outputArgs = settings.format === 'mp4' 
         ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', settings.quality.toString()]
         : [];
+      
+      const filters = scaleFilter ? ['-vf', scaleFilter] : [];
 
       await this.ffmpeg.exec([
         '-framerate', settings.fps.toString(),
         '-i', 'frame_%05d.png',
+        ...filters,
         ...outputArgs,
         outputName
       ]);
