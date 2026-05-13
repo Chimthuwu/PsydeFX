@@ -987,34 +987,54 @@ export default function App() {
                           ← Back to Formats
                         </button>
                         
-                        <div className="px-4 py-3 space-y-2">
+                        <div className="px-4 py-3 space-y-3">
                            <div className="flex items-center justify-between">
                              <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
                                GIF Optimization
                              </span>
-                             <span className={cn("text-[8px] font-bold opacity-40 uppercase", isDayMode ? "text-indigo-950" : "text-white")}>
-                               Discord Limit: 10MB
-                             </span>
+                             <div 
+                               onClick={() => setGifQuality(gifQuality === 'none' ? 'high' : 'none')}
+                               className={cn(
+                                 "w-8 h-4 rounded-full relative cursor-pointer transition-all",
+                                 gifQuality !== 'none' ? (isDayMode ? "bg-indigo-600" : "bg-cyan-400") : "bg-white/10"
+                               )}
+                             >
+                               <motion.div 
+                                 className="absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm"
+                                 animate={{ x: gifQuality !== 'none' ? 16 : 0 }}
+                               />
+                             </div>
                            </div>
+                           
                            <p className={cn("text-[9px] leading-tight opacity-50", isDayMode ? "text-indigo-900" : "text-white/70")}>
                              Reduces resolution, frame rate, and colors to shrink filesize.
                            </p>
-                           <div className="flex gap-1">
-                              {(['none', 'high', 'medium', 'low'] as const).map(q => (
-                                <button
-                                  key={q}
-                                  onClick={() => setGifQuality(q)}
-                                  className={cn(
-                                    "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
-                                    gifQuality === q
-                                      ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
-                                      : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
-                                  )}
-                                >
-                                  {q === 'none' ? 'Off' : q}
-                                </button>
-                              ))}
-                           </div>
+
+                           <AnimatePresence mode="wait">
+                             {gifQuality !== 'none' && (
+                               <motion.div 
+                                 initial={{ opacity: 0, height: 0 }}
+                                 animate={{ opacity: 1, height: "auto" }}
+                                 exit={{ opacity: 0, height: 0 }}
+                                 className="flex gap-1 overflow-hidden"
+                               >
+                                  {(['high', 'medium', 'low'] as const).map(q => (
+                                    <button
+                                      key={q}
+                                      onClick={() => setGifQuality(q)}
+                                      className={cn(
+                                        "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
+                                        gifQuality === q
+                                          ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
+                                          : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
+                                      )}
+                                    >
+                                      {q}
+                                    </button>
+                                  ))}
+                               </motion.div>
+                             )}
+                           </AnimatePresence>
                         </div>
 
                         <button
