@@ -1,1 +1,41 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&family=Space+Grotesk:wght@400;500;700&display=swap');
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Grotesk", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer utilities {
+  .light-gradient-bg {
+    background: linear-gradient(135deg, #fce7f3 0%, #fffbeb 100%); /* Pale lavender to pale cream/baby pink */
+  }
+  
+  .dark-gradient-bg {
+    background: linear-gradient(135deg, #0a0015 0%, #1a0033 100%);
+  }
+
+  .neon-text-dark {
+    text-shadow: 0 0 10px rgba(236, 72, 153, 0.8), 0 0 20px rgba(139, 92, 246, 0.8);
+  }
+
+  .kawaii-shadow {
+    box-shadow: 0 10px 40px -10px rgba(244, 114, 182, 0.5);
+  }
+
+  .synthwave-shadow {
+    box-shadow: 0 0 20px rgba(236, 72, 153, 0.4), 0 0 40px rgba(139, 92, 246, 0.2);
+  }
+  
+  .glass-panel-dark {
+    background: rgba(26, 0, 51, 0.6);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(236, 72, 153, 0.2);
+  }
+
+  .glass-panel-light {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+  }
+}
