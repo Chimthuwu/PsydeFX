@@ -153,13 +153,24 @@ export class FXProcessor {
     this.applyBaseControls(this.tempCtx, params);
     this.ctx.drawImage(this.tempCanvas, 0, 0);
 
-    // 2. Modular Stack (Simplified order for now, reordering logic will be added later)
+    // 2. Modular Stack
+    if (params.bgRemoveEnable) this.applyBackgroundRemoval(params);
+    if (params.invert) this.applyLegacyInvert();
     if (params.gradientEnable) this.applyGradientMapping(params);
     if (params.bloomEnable) this.applySpectralBloom(params);
     if (params.halationEnable) this.applyRGBHalation(params);
     if (params.refractEnable) this.applyLiquidRefraction(params);
     if (params.pearlEnable) this.applyPearlescent(params);
     if (params.auraEnable) this.applyAuraField(params);
+    
+    // Legacy / Glitch Layer
+    if (params.warpType !== 'none') this.applyLegacyWarp(params);
+    if (params.glitchAmount > 0) this.applyLegacyGlitch(params);
+    if (params.chanShift > 0) this.applyLegacyChanShift(params);
+    if (params.vhsCodecQuality < 1) this.applyVHSCodec(params);
+    if (params.kirlianIntensity > 0) this.applyLegacyKirlian(params);
+    if (params.noiseIntensity > 0) this.applyLegacyNoise(params);
+    
     if (params.tapeEnable) this.applyAnalogTape(params);
     if (params.smearEnable) this.applyDreamSmear(params);
 
@@ -167,6 +178,112 @@ export class FXProcessor {
     this.applyIntensityCeiling(params.globalIntensity);
 
     return this.canvas;
+  }
+
+  private applyBackgroundRemoval(params: FXParams) {
+    this.layerCtx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.layerCtx.drawImage(this.canvas, 0, 0);
+    const imageData = this.layerCtx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const data = imageData.data;
+    const [kr, kg, kb] = hexToRgb(params.bgKeyColor);
+
+    for (let i = 0; i < data.length; i += 4) {
+      const d = Math.sqrt(Math.pow(data[i] - kr, 2) + Math.pow(data[i+1] - kg, 2) + Math.pow(data[i+2] - kb, 2)) / 441.67;
+      const alpha = Math.max(0, Math.min(1, (d - params.bgThreshold) / Math.max(0.0001, params.bgSmoothing)));
+      data[i + 3] *= alpha;
+    }
+    this.layerCtx.putImageData(imageData, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.drawImage(this.layerCanvas, 0, 0);
+  }
+
+  private applyLegacyInvert() {
+    const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      data[i] = 255 - data[i];
+      data[i+1] = 255 - data[i+1];
+      data[i+2] = 255 - data[i+2];
+    }
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyLegacyWarp(params: FXParams) {
+    this.layerCtx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const { width, height } = this.canvas;
+    const step = 2;
+    for (let y = 0; y < height; y += step) {
+      for (let x = 0; x < width; x += step) {
+        let offsetX = 0; let offsetY = 0;
+        if (params.warpType === 'ripple') {
+          offsetX = Math.sin(y * 0.05 + this.time * params.speed) * params.warpIntensity;
+        } else if (params.warpType === 'bulge') {
+          const dx = x - width / 2; const dy = y - height / 2;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const force = Math.sin(dist * 0.01 - this.time * params.speed) * params.warpIntensity;
+          offsetX = (dx / dist) * force; offsetY = (dy / dist) * force;
+        }
+        this.layerCtx.drawImage(this.canvas, x + offsetX, y + offsetY, step, step, x, y, step, step);
+      }
+    }
+    this.ctx.clearRect(0, 0, width, height);
+    this.ctx.drawImage(this.layerCanvas, 0, 0);
+  }
+
+  private applyLegacyGlitch(params: FXParams) {
+    if (Math.random() > 0.9) {
+      const y = Math.random() * this.canvas.height;
+      const h = Math.random() * 50 * params.glitchSize;
+      const x = (Math.random() - 0.5) * 100 * params.glitchAmount;
+      this.ctx.drawImage(this.canvas, 0, y, this.canvas.width, h, x, y, this.canvas.width, h);
+    }
+  }
+
+  private applyLegacyChanShift(params: FXParams) {
+    this.layerCtx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.layerCtx.globalCompositeOperation = 'screen';
+    this.layerCtx.drawImage(this.canvas, params.chanShift, 0);
+    this.layerCtx.drawImage(this.canvas, -params.chanShift, 0);
+    this.layerCtx.globalCompositeOperation = 'source-over';
+    this.ctx.drawImage(this.layerCanvas, 0, 0);
+  }
+
+  private applyVHSCodec(params: FXParams) {
+    const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const data = imageData.data;
+    const q = Math.max(1, Math.floor(params.vhsCodecQuality * 8));
+    const step = 256 / q;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      data[i] = Math.floor(data[i] / step) * step;
+      data[i+1] = Math.floor(data[i+1] / step) * step;
+      data[i+2] = Math.floor(data[i+2] / step) * step;
+    }
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyLegacyKirlian(params: FXParams) {
+    const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const data = imageData.data;
+    for (let i = 4; i < data.length; i += 4) {
+      const diff = Math.abs(data[i] - data[i-4]);
+      if (diff > 20) {
+        const aura = diff * params.kirlianIntensity;
+        data[i] = Math.min(255, data[i] + aura);
+      }
+    }
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyLegacyNoise(params: FXParams) {
+    const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const noise = (Math.random() - 0.5) * params.noiseIntensity * 255;
+      data[i] += noise; data[i+1] += noise; data[i+2] += noise;
+    }
+    this.ctx.putImageData(imageData, 0, 0);
   }
 
   private applyBaseControls(ctx: CanvasRenderingContext2D, params: FXParams) {
