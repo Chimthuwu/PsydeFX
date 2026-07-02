@@ -207,6 +207,18 @@ export class FXProcessor {
           sy += (dy / Math.max(1, dist)) * force;
         }
 
+        if (params.asmKaleidoEnable && params.asmKaleidoAmount > 0) {
+          const dx = sx - width / 2;
+          const dy = sy - height / 2;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const angle = Math.atan2(dy, dx);
+          const newDist = Math.sqrt(dist) * (params.asmKaleidoAmount / 20.0);
+          sx = width / 2 + newDist * Math.cos(angle);
+          sy = height / 2 + newDist * Math.sin(angle);
+          sx = ((sx % width) + width) % width;
+          sy = ((sy % height) + height) % height;
+        }
+
         // Clamp source coordinates
         sx = Math.max(0, Math.min(width - 1, sx));
         sy = Math.max(0, Math.min(height - 1, sy));
@@ -216,6 +228,14 @@ export class FXProcessor {
         let g = src[sIdx+1];
         let b = src[sIdx+2];
         let a = src[sIdx+3];
+
+        if (params.asmChanShiftEnable && params.asmChanShiftAmount > 0) {
+             const shift = Math.floor(params.asmChanShiftAmount / 5);
+             const sx_r = Math.floor(((sx - shift) % width) + width) % width;
+             const sy_b = Math.floor(((sy + shift) % height) + height) % height;
+             r = src[(Math.floor(sy) * width + sx_r) * 4];
+             b = src[(sy_b * width + Math.floor(sx)) * 4];
+        }
 
         if (a === 0) continue;
 
@@ -236,6 +256,29 @@ export class FXProcessor {
         v = (v - 0.5) * params.contrast + 0.5;
         v = Math.max(0, Math.min(1, v));
         [r, g, b] = hsvToRgb(h, s, v);
+
+        if (params.asmHueRedEnable && params.asmHueRedAmount > 0) {
+            let [h_r, s_r, v_r] = rgbToHsv(r, g, b);
+            h_r = (h_r + (r / 255.0) * (params.asmHueRedAmount / 25.0)) % 1;
+            [r, g, b] = hsvToRgb(h_r, s_r, v_r);
+        }
+
+        if (params.asmChanMultEnable && params.asmChanMultAmount > 0) {
+            const rm = (r ^ g ^ g) % 256;
+            const gm = (r ^ g) % 256;
+            r = (r ^ rm) % 256;
+            g = (g ^ gm) % 256;
+        }
+
+        if (params.asmRGBTricksEnable && params.asmRGBTricksAmount > 0) {
+            const mod = Math.floor(params.asmRGBTricksAmount / 2);
+            const new_r = (g ^ b) + mod;
+            const new_g = (r ^ b) + mod;
+            const new_b = (r ^ g) + mod;
+            r = Math.min(255, Math.max(0, new_r));
+            g = Math.min(255, Math.max(0, new_g));
+            b = Math.min(255, Math.max(0, new_b));
+        }
 
         if (params.invert) {
           r = 255 - r; g = 255 - g; b = 255 - b;

@@ -81,6 +81,18 @@ export interface FXParams {
   halationMask: MaskType;
   halationBlend: BlendMode;
 
+  // Asmageddon FX
+  asmKaleidoEnable: boolean;
+  asmKaleidoAmount: number;
+  asmRGBTricksEnable: boolean;
+  asmRGBTricksAmount: number;
+  asmHueRedEnable: boolean;
+  asmHueRedAmount: number;
+  asmChanShiftEnable: boolean;
+  asmChanShiftAmount: number;
+  asmChanMultEnable: boolean;
+  asmChanMultAmount: number;
+
   // Classic / Deprecated (keeping for compatibility during transition)
   hueShift: number;
   hueMult: number;

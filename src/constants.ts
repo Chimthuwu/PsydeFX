@@ -80,6 +80,18 @@ export const DEFAULT_PARAMS: FXParams = {
   halationMask: 'none',
   halationBlend: 'screen',
 
+  // Asmageddon FX
+  asmKaleidoEnable: false,
+  asmKaleidoAmount: 0,
+  asmRGBTricksEnable: false,
+  asmRGBTricksAmount: 0,
+  asmHueRedEnable: false,
+  asmHueRedAmount: 0,
+  asmChanShiftEnable: false,
+  asmChanShiftAmount: 0,
+  asmChanMultEnable: false,
+  asmChanMultAmount: 0,
+
   // Legacy compatibility
   hueShift: 0,
   hueMult: 1.0,

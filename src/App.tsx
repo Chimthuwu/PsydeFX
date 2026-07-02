@@ -1255,6 +1255,66 @@ export default function App() {
               </InspectorModule>
 
               <InspectorModule
+                icon={Ghost}
+                label="Asmageddon FX"
+                active={params.asmKaleidoEnable || params.asmRGBTricksEnable || params.asmHueRedEnable || params.asmChanShiftEnable || params.asmChanMultEnable}
+                onToggle={() => {
+                  const state = !(params.asmKaleidoEnable || params.asmRGBTricksEnable || params.asmHueRedEnable || params.asmChanShiftEnable || params.asmChanMultEnable);
+                  setParams({ 
+                     ...params, 
+                     asmKaleidoEnable: state, 
+                     asmRGBTricksEnable: state,
+                     asmHueRedEnable: state,
+                     asmChanShiftEnable: state,
+                     asmChanMultEnable: state
+                  });
+                }}
+                expanded={expandedId === "asmageddon"}
+                onExpand={() => setExpandedId(expandedId === "asmageddon" ? null : "asmageddon")}
+                isDayMode={isDayMode}
+              >
+                 <div className="flex items-center justify-between mt-2 mb-1">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Kaleidoscope</span>
+                    <InspectorToggle active={params.asmKaleidoEnable} onChange={() => setParams({...params, asmKaleidoEnable: !params.asmKaleidoEnable})} isDayMode={isDayMode} />
+                 </div>
+                 {params.asmKaleidoEnable && (
+                     <InspectorSlider label="Amount" value={params.asmKaleidoAmount} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmKaleidoAmount: v })} isDayMode={isDayMode} />
+                 )}
+
+                 <div className="flex items-center justify-between mt-4 mb-1">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>RGB Tricks</span>
+                    <InspectorToggle active={params.asmRGBTricksEnable} onChange={() => setParams({...params, asmRGBTricksEnable: !params.asmRGBTricksEnable})} isDayMode={isDayMode} />
+                 </div>
+                 {params.asmRGBTricksEnable && (
+                     <InspectorSlider label="Amount" value={params.asmRGBTricksAmount} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmRGBTricksAmount: v })} isDayMode={isDayMode} />
+                 )}
+
+                 <div className="flex items-center justify-between mt-4 mb-1">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Hue Red Psychodelic</span>
+                    <InspectorToggle active={params.asmHueRedEnable} onChange={() => setParams({...params, asmHueRedEnable: !params.asmHueRedEnable})} isDayMode={isDayMode} />
+                 </div>
+                 {params.asmHueRedEnable && (
+                     <InspectorSlider label="Amount" value={params.asmHueRedAmount} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmHueRedAmount: v })} isDayMode={isDayMode} />
+                 )}
+
+                 <div className="flex items-center justify-between mt-4 mb-1">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Channel Shift</span>
+                    <InspectorToggle active={params.asmChanShiftEnable} onChange={() => setParams({...params, asmChanShiftEnable: !params.asmChanShiftEnable})} isDayMode={isDayMode} />
+                 </div>
+                 {params.asmChanShiftEnable && (
+                     <InspectorSlider label="Amount" value={params.asmChanShiftAmount} min={0} max={500} onChange={(v: number) => setParams({ ...params, asmChanShiftAmount: v })} isDayMode={isDayMode} />
+                 )}
+
+                 <div className="flex items-center justify-between mt-4 mb-1">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>XOR Multiplier</span>
+                    <InspectorToggle active={params.asmChanMultEnable} onChange={() => setParams({...params, asmChanMultEnable: !params.asmChanMultEnable})} isDayMode={isDayMode} />
+                 </div>
+                 {params.asmChanMultEnable && (
+                     <InspectorSlider label="Amount" value={params.asmChanMultAmount} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmChanMultAmount: v })} isDayMode={isDayMode} />
+                 )}
+              </InspectorModule>
+
+              <InspectorModule
                 icon={Sparkles}
                 label="Legacy Aesthetic"
                 active={params.kirlianIntensity > 0 || params.noiseIntensity > 0}
