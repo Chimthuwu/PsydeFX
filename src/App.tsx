@@ -222,6 +222,39 @@ export default function App() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const imageUrl = searchParams.get('image');
+    if (imageUrl) {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        setImage(img);
+        setParams(DEFAULT_PARAMS);
+        setActivePreset("");
+        
+        const MAX_DIM = 1200;
+        let w = img.width;
+        let h = img.height;
+        if (w > MAX_DIM || h > MAX_DIM) {
+           const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+           w = Math.floor(w * ratio);
+           h = Math.floor(h * ratio);
+        }
+        
+        const canvas = canvasRef.current;
+        if (canvas) {
+           canvas.width = w;
+           canvas.height = h;
+        }
+
+        fxProcessor.resize(w, h);
+        fxProcessor.setSource(img);
+      };
+      img.src = imageUrl;
+    }
+  }, []);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pipCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);

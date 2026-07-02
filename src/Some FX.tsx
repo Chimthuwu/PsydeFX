@@ -1,0 +1,1431 @@
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import {
+  Upload, Settings2, Download, Play, Pause, RefreshCcw, Zap, Layers,
+  ImageIcon, Loader2, CheckCircle2, XCircle, Smartphone, Sparkles, Sun, Moon,
+  Sliders, Monitor, Cpu, Radio, AlignLeft, LayoutPanelLeft, Workflow, Wand2,
+  Video, Palette, Contrast, Droplet, Wind, CassetteTape, Waves, Ghost
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import { PRESETS, DEFAULT_PARAMS, GRADIENTS } from "./constants";
+import { FXParams, ExportSettings, ExportFormat, BlendMode, MaskType } from "./types";
+import { fxProcessor } from "./services/fxEngine";
+import { videoExportService } from "./videoExportService";
+
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+// Compact, framer-like inspector slider
+function InspectorSlider({ label, value, min, max, step = 0.01, onChange, suffix = "", isDayMode }: any) {
+  const percentage = ((value - min) / (max - min)) * 100;
+  return (
+    <div className="flex flex-col gap-2 w-full">
+      <div className={cn("flex justify-between items-center text-[10px] font-black tracking-widest uppercase", isDayMode ? "text-indigo-950/60" : "text-fuchsia-300/60")}>
+        <span>{label}</span>
+        <span className="font-mono">
+          {typeof value === 'number' ? value.toFixed(2) : value}{suffix}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+        className={cn(
+          "w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none transition-all",
+          isDayMode 
+             ? "bg-indigo-100/50 [&::-webkit-slider-thumb]:bg-indigo-600" 
+             : "bg-fuchsia-950/50 [&::-webkit-slider-thumb]:bg-cyan-400"
+        )}
+        style={{
+          background: isDayMode 
+             ? `linear-gradient(to right, #4f46e5 ${percentage}%, rgba(79, 70, 229, 0.1) ${percentage}%)`
+             : `linear-gradient(to right, #22d3ee ${percentage}%, rgba(34, 211, 238, 0.1) ${percentage}%)`
+        }}
+      />
+    </div>
+  );
+}
+
+function InspectorSelect({ label, value, options, onChange, isDayMode }: any) {
+  return (
+    <div className="flex flex-col gap-2 w-full">
+       <span className={cn("text-[10px] font-black tracking-widest uppercase", isDayMode ? "text-indigo-950/60" : "text-fuchsia-300/60")}>{label}</span>
+       <div className="grid grid-cols-2 gap-1">
+          {options.map((opt: string) => (
+            <button
+              key={opt}
+              onClick={() => onChange(opt)}
+              className={cn(
+                "py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-md border transition-all",
+                value === opt
+                  ? (isDayMode ? "bg-indigo-600 text-white border-indigo-600 shadow-md" : "bg-cyan-400 text-black border-cyan-400 shadow-glow-cyan")
+                  : (isDayMode ? "bg-white border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-300/40 hover:border-fuchsia-500/30")
+              )}
+            >
+              {opt.replace('-', ' ')}
+            </button>
+          ))}
+       </div>
+    </div>
+  );
+}
+
+function InspectorColorPicker({ label, value, onChange, isDayMode }: any) {
+  return (
+    <div className="flex items-center justify-between w-full">
+      <span className={cn("text-xs font-black tracking-wide", isDayMode ? "text-indigo-950" : "text-fuchsia-200")}>{label}</span>
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-[10px] opacity-60 uppercase">{value}</span>
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-8 h-8 rounded-lg overflow-hidden cursor-pointer border-none p-0 bg-transparent"
+        />
+      </div>
+    </div>
+  );
+}
+
+function InspectorToggle({ active, onChange, isDayMode }: any) {
+  return (
+    <button
+      onClick={onChange}
+      className={cn(
+        "w-12 h-6 rounded-full transition-all relative border-2",
+        active 
+          ? (isDayMode ? "bg-indigo-950 border-transparent kawaii-shadow" : "bg-cyan-500 border-transparent synthwave-shadow") 
+          : (isDayMode ? "bg-white/20 border-white/40" : "bg-fuchsia-950/50 border-fuchsia-500/20")
+      )}
+    >
+      <div
+        className={cn(
+          "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all shadow-md",
+          active ? "left-[calc(100%-2px-1rem)]" : "left-[2px]"
+        )}
+      />
+    </button>
+  );
+}
+
+// Redesigned Effect Module for the Right Inspector
+function InspectorModule({
+  icon: Icon,
+  label,
+  active,
+  onToggle,
+  expanded,
+  onExpand,
+  children,
+  isDayMode,
+}: {
+  icon: React.ElementType;
+  label: string;
+  active: boolean;
+  onToggle: () => void;
+  expanded: boolean;
+  onExpand: () => void;
+  children: React.ReactNode;
+  isDayMode: boolean;
+}) {
+  return (
+    <div className={cn(
+      "border-b transition-colors",
+      isDayMode ? "border-white/50" : "border-fuchsia-500/20",
+      expanded && (isDayMode ? "bg-white/20" : "bg-fuchsia-900/10")
+    )}>
+      <div className="flex items-center justify-between p-4 select-none">
+        <button 
+          className="flex flex-1 items-center gap-3 text-left group"
+          onClick={onExpand}
+        >
+          <div className={cn(
+            "p-2 rounded-xl transition-all shadow-sm",
+            active 
+              ? (isDayMode ? "bg-white text-indigo-950 border border-white" : "bg-cyan-900/50 text-cyan-300 border border-cyan-500/30")
+              : (isDayMode ? "bg-white/40 text-indigo-900/60 border border-white/40 group-hover:scale-105" : "bg-fuchsia-950/50 text-fuchsia-400 border border-fuchsia-500/20 group-hover:scale-105")
+          )}>
+            <Icon className="w-4 h-4" />
+          </div>
+          <span className={cn(
+            "text-sm font-bold tracking-tight transition-colors",
+            active 
+              ? (isDayMode ? "text-indigo-950" : "text-cyan-300")
+              : (isDayMode ? "text-indigo-900/60" : "text-fuchsia-300")
+          )}>
+            {label}
+          </span>
+        </button>
+        <div className="flex items-center gap-2">
+          <InspectorToggle active={active} onChange={onToggle} isDayMode={isDayMode} />
+        </div>
+      </div>
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="p-4 pt-1 space-y-5">
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default function App() {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [params, setParams] = useState<FXParams>(DEFAULT_PARAMS);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const [exportStatus, setExportStatus] = useState<string>("");
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [gifQuality, setGifQuality] = useState<'none' | 'high' | 'medium' | 'low'>('none');
+  const [activePreset, setActivePreset] = useState<string>("");
+  const [expandedId, setExpandedId] = useState<string | null>("glitch");
+  const [leftRailOpen, setLeftRailOpen] = useState(() => window.innerWidth >= 1024);
+  const [rightRailOpen, setRightRailOpen] = useState(() => window.innerWidth >= 1024);
+  const [showExportOptions, setShowExportOptions] = useState(false);
+  const [gifConfigsVisible, setGifConfigsVisible] = useState(false);
+
+  const [isDayMode, setIsDayMode] = useState(() => {
+    const saved = localStorage.getItem("psydefx-theme");
+    return saved ? saved === "day" : false; // Default to dark mode for pro app
+  });
+
+  const toggleTheme = () => {
+    const newMode = !isDayMode;
+    setIsDayMode(newMode);
+    localStorage.setItem("psydefx-theme", newMode ? "day" : "night");
+  };
+
+  useEffect(() => {
+    document.documentElement.className = isDayMode ? "light" : "dark";
+  }, [isDayMode]);
+
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pipCanvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const requestRef = useRef<number | null>(null);
+  const startTimeRef = useRef<number>(performance.now());
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Handle Preset Change
+  const applyPreset = (id: string) => {
+    if (activePreset === id) {
+      setParams(DEFAULT_PARAMS);
+      setActivePreset("");
+      return;
+    }
+    const preset = PRESETS.find((p) => p.id === id);
+    if (preset) {
+      setParams(preset.params);
+      setActivePreset(id);
+    }
+  };
+
+  // Image Upload
+  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        setImage(img);
+        setParams(DEFAULT_PARAMS);
+        setActivePreset("");
+        
+        // Define bounded resolution for fxProcessor
+        const MAX_DIM = 1200;
+        let w = img.width;
+        let h = img.height;
+        if (w > MAX_DIM || h > MAX_DIM) {
+           const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+           w = Math.floor(w * ratio);
+           h = Math.floor(h * ratio);
+        }
+        
+        const canvas = canvasRef.current;
+        if (canvas) {
+           canvas.width = w;
+           canvas.height = h;
+        }
+
+        fxProcessor.resize(w, h);
+        fxProcessor.setSource(img);
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Main Loop
+  const animate = useCallback(
+    (time: number) => {
+      if (isPlaying && image && canvasRef.current) {
+        const elapsed = (time - startTimeRef.current) / 1000;
+        const resultCanvas = fxProcessor.process(params, elapsed);
+        if (canvasRef.current.width !== resultCanvas.width)
+          canvasRef.current.width = resultCanvas.width;
+        if (canvasRef.current.height !== resultCanvas.height)
+          canvasRef.current.height = resultCanvas.height;
+
+        const ctx = canvasRef.current.getContext("2d");
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+          ctx.drawImage(resultCanvas, 0, 0);
+        }
+
+        if (pipCanvasRef.current) {
+          if (pipCanvasRef.current.width !== resultCanvas.width)
+            pipCanvasRef.current.width = resultCanvas.width;
+          if (pipCanvasRef.current.height !== resultCanvas.height)
+            pipCanvasRef.current.height = resultCanvas.height;
+
+          const pipCtx = pipCanvasRef.current.getContext("2d");
+          if (pipCtx) {
+            pipCtx.imageSmoothingEnabled = true;
+            pipCtx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+            pipCtx.drawImage(resultCanvas, 0, 0);
+          }
+        }
+      }
+      requestRef.current = requestAnimationFrame(animate);
+    },
+    [isPlaying, image, params]
+  );
+
+  useEffect(() => {
+    requestRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    };
+  }, [animate]);
+
+  // Export Logic
+  const handleCancelExport = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      setExporting(false);
+      setExportStatus("Aborted");
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && exporting) {
+        handleCancelExport();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [exporting, handleCancelExport]);
+
+  const handleExport = async (format: ExportFormat) => {
+    if (!image) return;
+    
+    // Initialize AbortController
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    
+    setExporting(true);
+    setExportProgress(0);
+    setExportStatus("Initializing Exporter...");
+    setExportError(null);
+
+    try {
+      setExportStatus("Loading FFmpeg Core...");
+      await videoExportService.load();
+      
+      setExportStatus("Generating Frames...");
+      
+      const isGif = format === 'gif';
+      const settings: ExportSettings = {
+        format,
+        duration: 4,
+        fps: isGif ? (gifQuality === 'low' ? 12 : gifQuality === 'medium' ? 15 : gifQuality === 'high' ? 18 : 24) : 24,
+        scale: isGif ? (gifQuality === 'low' ? 0.5 : gifQuality === 'medium' ? 0.75 : 1) : 1,
+        quality: 23,
+        gifColors: gifQuality === 'low' ? 64 : gifQuality === 'medium' ? 128 : 256,
+        gifDither: gifQuality === 'none' ? 'sierra2' : (gifQuality === 'low' ? 'bayer' : 'sierra2'),
+      };
+
+      const blob = await videoExportService.export(
+        fxProcessor,
+        params,
+        settings,
+        (p) => {
+          setExportProgress(p);
+          if (p < 0.8) setExportStatus("Rendering Frames...");
+          else if (p < 1) setExportStatus("Encoding File...");
+          else setExportStatus("Complete!");
+        },
+        controller.signal
+      );
+
+      setExportStatus("Downloading...");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `PsydeFX-${Date.now()}.${format}`;
+      a.click();
+      
+      setTimeout(() => {
+        if (!controller.signal.aborted) setExporting(false);
+      }, 1000);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Export aborted') {
+        console.log("Export cancelled by user");
+        return;
+      }
+      console.error(err);
+      setExportError(err instanceof Error ? err.message : "An unknown error occurred during export.");
+      setExportStatus("Failed");
+    } finally {
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleExportStill = () => {
+    if (!canvasRef.current || !image) return;
+    try {
+      const dataUrl = canvasRef.current.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `PsydeFX-Still-${Date.now()}.png`;
+      a.click();
+      setShowExportOptions(false);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const isDayModeState = isDayMode; // for use in motion components
+
+  return (
+    <div
+      className={cn(
+        "flex h-screen w-full overflow-hidden transition-colors duration-300 relative",
+        isDayMode ? "light-gradient-bg text-indigo-950 font-sans" : "dark-gradient-bg text-fuchsia-50 font-mono"
+      )}
+    >
+      {/* Floating PIP Window */}
+      <AnimatePresence>
+        {image && (leftRailOpen || rightRailOpen) && (
+          <motion.div
+            drag
+            dragMomentum={false}
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            className={cn(
+              "absolute bottom-6 z-[100] w-32 rounded-2xl border-2 overflow-hidden shadow-2xl origin-bottom-left backdrop-blur-xl pointer-events-auto cursor-grab active:cursor-grabbing",
+              isDayMode ? "border-pink-200 bg-white/40 kawaii-shadow" : "border-cyan-400/50 bg-fuchsia-950/40 synthwave-shadow"
+            )}
+            style={{
+              left: !isMobile && leftRailOpen ? 260 + 24 : 24,
+              aspectRatio: `${image.width} / ${image.height}`,
+              transition: 'left 0.3s ease-in-out, background-color 0.3s, border-color 0.3s'
+            }}
+          >
+            <canvas ref={pipCanvasRef} className="w-full h-full block object-contain pointer-events-none" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Left Tool Rail - Presets */}
+      <AnimatePresence initial={false}>
+        {leftRailOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLeftRailOpen(false)}
+              className="absolute inset-0 z-40 bg-black/20 backdrop-blur-sm lg:hidden pointer-events-auto"
+            />
+            <motion.aside
+              initial={{ x: -260, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -260, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className={cn(
+                "w-[260px] h-full flex flex-col flex-shrink-0 z-50 transition-colors absolute lg:relative left-0 inset-y-0 shadow-2xl lg:shadow-none",
+                isDayMode ? "glass-panel-light border-r border-white/50" : "glass-panel-dark border-r border-fuchsia-500/20"
+              )}
+            >
+            <div className={cn(
+              "h-16 px-6 flex items-center gap-3 border-b shrink-0",
+              isDayMode ? "border-white/50" : "border-fuchsia-500/20"
+            )}>
+              <div className="flex items-center gap-2">
+                <div className={cn(
+                  "w-32 h-10 rounded-xl flex items-center justify-center overflow-hidden relative group cursor-pointer transition-all hover:scale-105 active:scale-95",
+                  isDayMode ? "bg-white/40" : "bg-transparent"
+                )}>
+                  <img 
+                    src="https://i.ibb.co/S4tYd0jW/Full-Logo.png" 
+                    alt="PsydeFX Logo" 
+                    className="w-full h-full object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Presets List */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-6">
+              <div>
+                <div className="px-5 mb-4 mt-2">
+                  <span className={cn(
+                    "text-xs uppercase tracking-widest font-black opacity-60",
+                    isDayMode ? "text-indigo-950" : "text-fuchsia-300"
+                  )}>
+                    Library
+                  </span>
+                </div>
+                <div className="space-y-0.5">
+                  {PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => applyPreset(p.id)}
+                      className={cn(
+                        "w-full flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-bold transition-all group",
+                        activePreset === p.id
+                          ? (isDayMode ? "bg-white text-indigo-950 kawaii-shadow scale-[1.02]" : "bg-fuchsia-900/40 border border-fuchsia-500/50 text-cyan-300 synthwave-shadow scale-[1.02]")
+                          : (isDayMode ? "text-indigo-950/70 hover:bg-white/40 hover:text-indigo-950" : "text-fuchsia-200/60 hover:bg-fuchsia-900/30 hover:text-fuchsia-100")
+                      )}
+                    >
+                      <Layers className={cn(
+                        "w-5 h-5 transition-transform group-hover:scale-110", 
+                        activePreset === p.id 
+                          ? (isDayMode ? "text-pink-500" : "text-cyan-400")
+                          : "opacity-70"
+                      )} />
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer / Utilities */}
+            <div className={cn(
+              "p-4 border-t",
+              isDayMode ? "border-white/50" : "border-fuchsia-500/20"
+            )}>
+              <button
+                onClick={toggleTheme}
+                className={cn(
+                  "w-full flex justify-center items-center gap-3 px-4 py-3 rounded-full text-sm font-bold transition-all",
+                  isDayMode ? "bg-white/30 text-indigo-950 hover:bg-white/50 hover:kawaii-shadow" : "bg-fuchsia-900/30 text-fuchsia-100 hover:bg-fuchsia-800/50 hover:synthwave-shadow border border-fuchsia-500/20"
+                )}
+              >
+                {isDayMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                {isDayMode ? "Night Mode" : "Light Mode"}
+              </button>
+            </div>
+          </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Central Infinite Canvas */}
+      <main className="flex-1 relative flex flex-col min-w-0 h-full overflow-hidden">
+        {/* Top toolbar */}
+        <div className="absolute top-0 inset-x-0 h-14 px-4 flex items-center justify-between z-10 pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              onClick={() => setLeftRailOpen(!leftRailOpen)}
+              className={cn(
+                "p-1.5 rounded-md transition-colors border",
+                isDayMode ? "bg-white/80 border-slate-200 text-slate-500 hover:bg-slate-50" : "bg-black/20 border-white/10 text-slate-400 hover:bg-white/10 backdrop-blur-md"
+              )}
+            >
+              <LayoutPanelLeft className="w-4 h-4" />
+            </button>
+          </div>
+          
+          <div className="pointer-events-auto flex items-center gap-2">
+            {image && (
+              <div className={cn(
+                "px-2.5 py-1 rounded-md text-[10px] font-mono tracking-wide flex items-center gap-2 border shadow-sm",
+                isDayMode ? "bg-white/80 border-slate-200 text-slate-500" : "bg-black/20 border-white/10 text-slate-400 backdrop-blur-md"
+              )}>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {image.width} × {image.height}
+              </div>
+            )}
+            <button
+              onClick={() => setRightRailOpen(!rightRailOpen)}
+              className={cn(
+                "p-1.5 rounded-md transition-colors border backdrop-blur-md",
+                isDayMode ? "bg-white/80 border-slate-200 text-slate-500 hover:bg-slate-50" : "bg-black/20 border-white/10 text-slate-400 hover:bg-white/10"
+              )}
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Canvas Area Pattern */}
+        <div 
+          className="absolute inset-0 bg-[radial-gradient(var(--dot-color)_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none"
+          style={{ "--dot-color": isDayMode ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.03)" } as React.CSSProperties}
+        />
+
+        <div className="w-full h-full flex items-center justify-center p-6 md:p-12 relative z-0">
+          <AnimatePresence mode="wait">
+            {!image ? (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                className="w-full max-w-sm relative"
+              >
+                {/* Glow effect back */}
+                <div className={cn(
+                  "absolute inset-0 opacity-40 blur-[80px] rounded-full transition-opacity duration-500 group-hover:opacity-60",
+                  !isDayMode ? "bg-cyan-500/40" : "bg-pink-400/40"
+                )} />
+                <label className={cn(
+                  "relative flex flex-col items-center justify-center p-16 rounded-[2.5rem] border-2 border-dashed transition-all duration-300 cursor-pointer group backdrop-blur-xl",
+                  isDayMode 
+                    ? "border-pink-200 bg-white/60 hover:border-pink-400 hover:bg-white/90 kawaii-shadow" 
+                    : "border-fuchsia-500/30 bg-fuchsia-950/40 hover:border-cyan-400/60 hover:bg-fuchsia-900/60 synthwave-shadow"
+                )}>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept="image/*"
+                    onChange={handleUpload}
+                  />
+                  <div className={cn(
+                    "w-20 h-20 rounded-[2rem] flex items-center justify-center mb-6 transition-all duration-500 group-hover:-translate-y-2 group-hover:scale-110 shadow-lg",
+                    isDayMode ? "bg-gradient-to-tr from-pink-300 to-amber-200 text-white" : "bg-gradient-to-tr from-cyan-500 to-fuchsia-600 text-white"
+                  )}>
+                    <Upload className="w-8 h-8" />
+                  </div>
+                  <h3 className={cn(
+                    "text-2xl font-black mb-2 tracking-tight",
+                    isDayMode ? "text-indigo-950" : "text-cyan-300 neon-text-dark"
+                  )}>Upload Media</h3>
+                  <p className={cn(
+                    "text-sm text-center font-medium opacity-80",
+                    isDayMode ? "text-indigo-900/80" : "text-fuchsia-200"
+                  )}>
+                    Drag and drop or click to browse
+                  </p>
+                </label>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="canvas"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="w-full h-full flex flex-col items-center justify-center relative"
+              >
+                <div
+                  ref={containerRef}
+                  className={cn(
+                    "relative overflow-hidden flex items-center justify-center w-full h-full shrink-1 transition-all border-4 rounded-[2rem]",
+                    isDayMode ? "border-white/60 kawaii-shadow bg-white/40" : "border-fuchsia-500/30 synthwave-shadow bg-fuchsia-950/20"
+                  )}
+                >
+                  <canvas ref={canvasRef} className="w-full h-full block object-contain" />
+                </div>
+                
+                {/* Play controls float below canvas */}
+                <div className={cn(
+                  "absolute bottom-6 flex items-center gap-3 p-2 rounded-full shadow-2xl border-2 backdrop-blur-xl",
+                  isDayMode ? "bg-white/80 border-white kawaii-shadow" : "bg-fuchsia-950/60 border-fuchsia-500/30 synthwave-shadow"
+                )}>
+                  <button
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className={cn(
+                      "w-12 h-12 rounded-full flex items-center justify-center transition-all scale-100 hover:scale-110",
+                      isDayMode ? "bg-pink-100 text-pink-600 hover:bg-pink-200" : "bg-cyan-900/50 text-cyan-300 hover:bg-cyan-800/80"
+                    )}
+                  >
+                    {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
+                  </button>
+                  <div className={cn("w-1 h-1 rounded-full", isDayMode ? "bg-pink-200" : "bg-fuchsia-500/50")} />
+                  <button
+                    onClick={() => {
+                        setImage(null);
+                        setParams(DEFAULT_PARAMS);
+                        setActivePreset("");
+                    }}
+                    className={cn(
+                      "w-12 h-12 rounded-full flex items-center justify-center transition-all scale-100 hover:scale-110",
+                      isDayMode ? "bg-indigo-50 text-indigo-500 hover:bg-indigo-100" : "bg-fuchsia-900/40 text-fuchsia-300 hover:bg-fuchsia-800/60"
+                    )}
+                    title="Clear Image"
+                  >
+                    <RefreshCcw className="w-5 h-5" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Export Overlay */}
+        <AnimatePresence>
+          {exporting && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md"
+            >
+              <div className={cn(
+                "flex flex-col items-center p-8 rounded-3xl border shadow-2xl w-full max-w-sm mx-4",
+                isDayMode ? "bg-white border-slate-200" : "bg-[#0a0a0c] border-white/10"
+              )}>
+                 {exportError ? (
+                   <>
+                     <XCircle className="w-12 h-12 text-pink-500 mb-4" />
+                     <h3 className={cn("font-black text-lg mb-2", isDayMode ? "text-slate-900" : "text-white")}>
+                       Export Failed
+                     </h3>
+                     <p className={cn("text-xs text-center mb-6 opacity-70", isDayMode ? "text-slate-500" : "text-slate-400")}>
+                       {exportError.includes("SharedArrayBuffer") 
+                         ? "This browser requires 'Open in new tab' to export video/GIF due to security restrictions." 
+                         : exportError}
+                     </p>
+                     <button
+                       onClick={() => setExporting(false)}
+                       className={cn(
+                         "px-6 py-2 rounded-xl text-sm font-black transition-all",
+                         isDayMode ? "bg-indigo-950 text-white" : "bg-cyan-400 text-black shadow-[0_0_15px_rgba(34,211,238,0.5)]"
+                       )}
+                     >
+                       Close
+                     </button>
+                   </>
+                 ) : (
+                   <>
+                     <Loader2 className={cn("w-10 h-10 animate-spin mb-4", isDayMode ? "text-indigo-600" : "text-cyan-400")} />
+                     <h3 className={cn("font-black text-lg mb-1 uppercase tracking-wider", isDayMode ? "text-slate-900" : "text-white")}>
+                       {exportStatus}
+                     </h3>
+                     <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-6 opacity-50", isDayMode ? "text-slate-500" : "text-slate-400")}>
+                       {Math.round(exportProgress * 100)}% Complete
+                     </p>
+                     
+                     <div className="w-full h-2 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden mb-2">
+                        <motion.div 
+                          className={cn("h-full rounded-full transition-all duration-300", isDayMode ? "bg-indigo-600" : "bg-cyan-400")} 
+                          animate={{ width: `${exportProgress * 100}%` }}
+                        />
+                     </div>
+                     <p className="text-[9px] text-center opacity-40 leading-relaxed mb-6">
+                       Psychedelics are complex. <br/>
+                       Please do not close this tab.
+                     </p>
+                     
+                     <button
+                       onClick={handleCancelExport}
+                       className={cn(
+                         "w-full py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border-2 transition-all",
+                         isDayMode 
+                           ? "border-pink-200 text-pink-600 hover:bg-pink-50" 
+                           : "border-fuchsia-500/30 text-fuchsia-400 hover:bg-fuchsia-900/30"
+                       )}
+                     >
+                       Cancel Export (Esc)
+                     </button>
+                   </>
+                 )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+      </main>
+
+      {/* Right Inspector - Controls */}
+      <AnimatePresence initial={false}>
+        {rightRailOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setRightRailOpen(false)}
+              className="absolute inset-0 z-40 bg-black/20 backdrop-blur-sm lg:hidden pointer-events-auto"
+            />
+            <motion.aside
+              initial={{ x: 280, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 280, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className={cn(
+                "w-[280px] h-full flex flex-col flex-shrink-0 z-50 transition-colors absolute lg:relative right-0 inset-y-0 shadow-2xl lg:shadow-none",
+                isDayMode ? "glass-panel-light border-l border-white/50" : "glass-panel-dark border-l border-fuchsia-500/20"
+              )}
+            >
+            {/* Header */}
+            <div className={cn(
+              "h-16 px-6 flex items-center justify-between border-b shrink-0",
+              isDayMode ? "border-white/50" : "border-fuchsia-500/20"
+            )}>
+              <span className={cn("text-base font-black tracking-widest uppercase", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Inspector</span>
+              <button
+                onClick={() => setParams(DEFAULT_PARAMS)}
+                className={cn(
+                  "text-[10px] uppercase font-bold tracking-widest px-3 py-1.5 rounded-full transition-all border-2",
+                  isDayMode 
+                    ? "text-indigo-950 hover:bg-white/40 border-indigo-950/20 hover:border-indigo-950/40 kawaii-shadow" 
+                    : "text-fuchsia-400 hover:text-cyan-300 hover:bg-fuchsia-900/50 border-fuchsia-500/30 hover:border-cyan-400/50 synthwave-shadow"
+                )}
+              >
+                Reset
+              </button>
+            </div>
+
+            {/* Modules */}
+            <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+              
+              <InspectorModule
+                icon={Contrast}
+                label="Base Image"
+                active={params.brightness !== 1 || params.contrast !== 1 || params.saturation !== 1 || params.hue !== 0}
+                onToggle={() => setParams({ ...params, brightness: 1, contrast: 1, saturation: 1, hue: 0 })}
+                expanded={expandedId === "base"}
+                onExpand={() => setExpandedId(expandedId === "base" ? null : "base")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Brightness" value={params.brightness} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, brightness: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Contrast" value={params.contrast} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, contrast: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Saturation" value={params.saturation} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, saturation: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Color Hue" value={params.hue} min={-180} max={180} step={1} suffix="°"
+                    onChange={(v: number) => setParams({ ...params, hue: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Sparkles}
+                label="Spectral Bloom"
+                active={params.bloomEnable}
+                onToggle={() => setParams({ ...params, bloomEnable: !params.bloomEnable })}
+                expanded={expandedId === "bloom"}
+                onExpand={() => setExpandedId(expandedId === "bloom" ? null : "bloom")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Intensity" value={params.bloomIntensity} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, bloomIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Radius" value={params.bloomRadius} min={0} max={100}
+                    onChange={(v: number) => setParams({ ...params, bloomRadius: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Threshold" value={params.bloomThreshold} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, bloomThreshold: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Chromatic" value={params.bloomChromatic} min={0} max={20}
+                    onChange={(v: number) => setParams({ ...params, bloomChromatic: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSelect
+                    label="Blend Mode" value={params.bloomBlend}
+                    options={['screen', 'add', 'overlay', 'color-dodge']}
+                    onChange={(v: any) => setParams({ ...params, bloomBlend: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Waves}
+                label="Liquid Refraction"
+                active={params.refractEnable}
+                onToggle={() => setParams({ ...params, refractEnable: !params.refractEnable })}
+                expanded={expandedId === "refract"}
+                onExpand={() => setExpandedId(expandedId === "refract" ? null : "refract")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Intensity" value={params.refractIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, refractIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Flow Scale" value={params.refractFlowScale} min={0.1} max={5}
+                    onChange={(v: number) => setParams({ ...params, refractFlowScale: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Motion Speed" value={params.refractSpeed} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, refractSpeed: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={CassetteTape}
+                label="Analog Tape"
+                active={params.tapeEnable}
+                onToggle={() => setParams({ ...params, tapeEnable: !params.tapeEnable })}
+                expanded={expandedId === "tape"}
+                onExpand={() => setExpandedId(expandedId === "tape" ? null : "tape")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Signal Decay" value={params.tapeIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, tapeIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Chroma Bleed" value={params.tapeBleed} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, tapeBleed: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="RF Shimmer" value={params.tapeShimmer} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, tapeShimmer: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Tape Noise" value={params.tapeNoise} min={0} max={0.5}
+                    onChange={(v: number) => setParams({ ...params, tapeNoise: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Layers}
+                label="Gradient Mapping"
+                active={params.gradientEnable}
+                onToggle={() => setParams({ ...params, gradientEnable: !params.gradientEnable })}
+                expanded={expandedId === "gradient"}
+                onExpand={() => setExpandedId(expandedId === "gradient" ? null : "gradient")}
+                isDayMode={isDayMode}
+              >
+                 <div className="space-y-3">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Palette</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {Object.keys(GRADIENTS).map((name) => (
+                        <button
+                          key={name}
+                          onClick={() => setParams({ ...params, gradientPalette: name })}
+                          className={cn(
+                            "py-2 px-1 rounded-lg border-2 transition-all flex flex-col items-center gap-1",
+                            params.gradientPalette === name
+                              ? (isDayMode ? "bg-white border-indigo-900 shadow-md" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-glow-cyan")
+                              : (isDayMode ? "bg-white/40 border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-400/40 hover:border-fuchsia-500/30")
+                          )}
+                        >
+                          <div className="w-full h-1.5 rounded-full overflow-hidden flex">
+                            {GRADIENTS[name].map((color, idx) => (
+                              <div key={idx} className="flex-1 h-full" style={{ backgroundColor: color }} />
+                            ))}
+                          </div>
+                          <span className="text-[9px] font-black uppercase tracking-widest">{name.replace('_', ' ')}</span>
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+                 <InspectorSelect
+                    label="Blend Mode" value={params.gradientBlend}
+                    options={['source-over', 'overlay', 'soft-light', 'color-dodge']}
+                    onChange={(v: any) => setParams({ ...params, gradientBlend: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Zap}
+                label="Aura Edge Field"
+                active={params.auraEnable}
+                onToggle={() => setParams({ ...params, auraEnable: !params.auraEnable })}
+                expanded={expandedId === "aura"}
+                onExpand={() => setExpandedId(expandedId === "aura" ? null : "aura")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Intensity" value={params.auraIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, auraIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Flow Amount" value={params.auraFlow} min={0} max={2}
+                    onChange={(v: number) => setParams({ ...params, auraFlow: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Ghost}
+                label="Dream Smear"
+                active={params.smearEnable}
+                onToggle={() => setParams({ ...params, smearEnable: !params.smearEnable })}
+                expanded={expandedId === "smear"}
+                onExpand={() => setExpandedId(expandedId === "smear" ? null : "smear")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Persistence" value={params.smearAmount} min={0} max={0.95}
+                    onChange={(v: number) => setParams({ ...params, smearAmount: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Wind}
+                label="Pearlescent"
+                active={params.pearlEnable}
+                onToggle={() => setParams({ ...params, pearlEnable: !params.pearlEnable })}
+                expanded={expandedId === "pearl"}
+                onExpand={() => setExpandedId(expandedId === "pearl" ? null : "pearl")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Iridescence" value={params.pearlIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, pearlIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Chrome Reflect" value={params.pearlChrome} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, pearlChrome: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Droplet}
+                label="RGB Halation"
+                active={params.halationEnable}
+                onToggle={() => setParams({ ...params, halationEnable: !params.halationEnable })}
+                expanded={expandedId === "halation"}
+                onExpand={() => setExpandedId(expandedId === "halation" ? null : "halation")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Glow Strength" value={params.halationIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, halationIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Radius" value={params.halationRadius} min={0} max={50}
+                    onChange={(v: number) => setParams({ ...params, halationRadius: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <div className={cn("h-px mx-4 my-2 opacity-10", isDayMode ? "bg-indigo-950" : "bg-white")} />
+              <div className="px-6 py-2">
+                <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-40", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Legacy Effects</span>
+              </div>
+
+              <InspectorModule
+                icon={Radio}
+                label="Analog Glitch"
+                active={params.glitchAmount > 0}
+                onToggle={() => setParams({ ...params, glitchAmount: params.glitchAmount > 0 ? 0 : 0.5 })}
+                expanded={expandedId === "glitch"}
+                onExpand={() => setExpandedId(expandedId === "glitch" ? null : "glitch")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Intensity" value={params.glitchAmount} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, glitchAmount: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Speed" value={params.glitchSpeed} min={0} max={2} suffix="x"
+                    onChange={(v: number) => setParams({ ...params, glitchSpeed: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Tear Scale" value={params.glitchSize} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, glitchSize: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={AlignLeft}
+                label="Echo Vision"
+                active={params.chanShift > 0}
+                onToggle={() => setParams({ ...params, chanShift: params.chanShift > 0 ? 0 : 25 })}
+                expanded={expandedId === "spatial"}
+                onExpand={() => setExpandedId(expandedId === "spatial" ? null : "spatial")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Shift Distance" value={params.chanShift} min={0} max={50} suffix="px"
+                    onChange={(v: number) => setParams({ ...params, chanShift: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Monitor}
+                label="VHS Decode"
+                active={params.vhsCodecQuality < 1}
+                onToggle={() => setParams({ ...params, vhsCodecQuality: params.vhsCodecQuality < 1 ? 1 : 0.5 })}
+                expanded={expandedId === "vhs"}
+                onExpand={() => setExpandedId(expandedId === "vhs" ? null : "vhs")}
+                isDayMode={isDayMode}
+              >
+                 <div className="space-y-3">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Codec Quality</span>
+                    <div className="flex gap-2">
+                      {[1, 0.75, 0.5, 0.25].map((q) => (
+                        <button
+                          key={q}
+                          onClick={() => setParams({ ...params, vhsCodecQuality: q })}
+                          className={cn(
+                            "flex-1 py-1.5 text-[10px] font-black rounded-lg border-2 transition-all",
+                            params.vhsCodecQuality === q
+                              ? (isDayMode ? "bg-white border-indigo-900 shadow-md" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-glow-cyan")
+                              : (isDayMode ? "bg-white/40 border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-400/40 hover:border-fuchsia-500/30")
+                          )}
+                        >
+                          {Math.round(q * 100)}%
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+                 <div className="flex items-center justify-between mt-4">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Invert Spectrum</span>
+                    <InspectorToggle active={params.invert} onChange={() => setParams({...params, invert: !params.invert})} isDayMode={isDayMode} />
+                 </div>
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Wand2}
+                label="Liquid Dream"
+                active={params.warpType !== "none"}
+                onToggle={() => setParams({ ...params, warpType: params.warpType !== "none" ? "none" : "ripple", warpIntensity: 25 })}
+                expanded={expandedId === "warp"}
+                onExpand={() => setExpandedId(expandedId === "warp" ? null : "warp")}
+                isDayMode={isDayMode}
+              >
+                 <div className="space-y-3">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Topology</span>
+                    <div className="flex gap-2">
+                      {["none", "ripple", "bulge"].map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setParams({ ...params, warpType: type as any })}
+                          className={cn(
+                            "flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg border-2 transition-all",
+                            params.warpType === type
+                              ? (isDayMode ? "bg-white border-indigo-900 shadow-md" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-glow-cyan")
+                              : (isDayMode ? "bg-white/40 border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-400/40 hover:border-fuchsia-500/30")
+                          )}
+                        >
+                          {type}
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+                 <InspectorSlider
+                    label="Warp Intensity" value={params.warpIntensity} min={0} max={50}
+                    onChange={(v: number) => setParams({ ...params, warpIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="LFO Frequency" value={params.speed} min={0} max={5} step={0.1} suffix="Hz"
+                    onChange={(v: number) => setParams({ ...params, speed: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Palette}
+                label="RGB Colour Shift"
+                active={params.bleedIntensity > 0 || params.hueShift > 0}
+                onToggle={() => setParams({ ...params, bleedIntensity: params.bleedIntensity > 0 ? 0 : 0.5, hueShift: params.hueShift > 0 ? 0 : 180 })}
+                expanded={expandedId === "bleed"}
+                onExpand={() => setExpandedId(expandedId === "bleed" ? null : "bleed")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="LFO Amplitude" value={params.hueShift} min={0} max={360} suffix="°"
+                    onChange={(v: number) => setParams({ ...params, hueShift: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="LFO Frequency" value={params.colorSpeed} min={0} max={5} step={0.1} suffix="Hz"
+                    onChange={(v: number) => setParams({ ...params, colorSpeed: v })} isDayMode={isDayMode}
+                 />
+                 
+                 <div className="space-y-3">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>LFO Waveform</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["sine", "triangle", "saw", "square", "sh"].map((shape) => (
+                        <button
+                          key={shape}
+                          onClick={() => setParams({ ...params, lfoShape: shape as any })}
+                          className={cn(
+                            "py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg border-2 transition-all",
+                            params.lfoShape === shape
+                              ? (isDayMode ? "bg-white border-indigo-900 shadow-md" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-glow-cyan")
+                              : (isDayMode ? "bg-white/40 border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-400/40 hover:border-fuchsia-500/30")
+                          )}
+                        >
+                          {shape}
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+
+                 <div className="pt-2">
+                    <InspectorSlider
+                        label="Temporal Bleed" value={params.bleedIntensity} min={0} max={1} step={0.01}
+                        onChange={(v: number) => setParams({ ...params, bleedIntensity: v })} isDayMode={isDayMode}
+                    />
+                 </div>
+
+                 <div className="flex items-center justify-between mt-2">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Molecular Pulse</span>
+                    <InspectorToggle active={params.fadePulse} onChange={() => setParams({...params, fadePulse: !params.fadePulse})} isDayMode={isDayMode} />
+                 </div>
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Droplet}
+                label="Background Removal"
+                active={params.bgRemoveEnable}
+                onToggle={() => setParams({ ...params, bgRemoveEnable: !params.bgRemoveEnable })}
+                expanded={expandedId === "bgremove"}
+                onExpand={() => setExpandedId(expandedId === "bgremove" ? null : "bgremove")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorColorPicker
+                    label="Key Color" value={params.bgKeyColor}
+                    onChange={(v: string) => setParams({ ...params, bgKeyColor: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Threshold" value={params.bgThreshold} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, bgThreshold: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Smoothing" value={params.bgSmoothing} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, bgSmoothing: v })} isDayMode={isDayMode}
+                 />
+              </InspectorModule>
+
+              <InspectorModule
+                icon={Sparkles}
+                label="Legacy Aesthetic"
+                active={params.kirlianIntensity > 0 || params.noiseIntensity > 0}
+                onToggle={() => setParams({ ...params, kirlianIntensity: params.kirlianIntensity > 0 ? 0 : 0.3, noiseIntensity: params.noiseIntensity > 0 ? 0 : 0.2, noiseType: 'grain' })}
+                expanded={expandedId === "aesthetic"}
+                onExpand={() => setExpandedId(expandedId === "aesthetic" ? null : "aesthetic")}
+                isDayMode={isDayMode}
+              >
+                 <InspectorSlider
+                    label="Kirlian Aurora" value={params.kirlianIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, kirlianIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <InspectorSlider
+                    label="Noise Intensity" value={params.noiseIntensity} min={0} max={1}
+                    onChange={(v: number) => setParams({ ...params, noiseIntensity: v })} isDayMode={isDayMode}
+                 />
+                 <div className="space-y-3">
+                    <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>Noise Mode</span>
+                    <div className="flex gap-2">
+                      {["none", "grain", "tv"].map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setParams({ ...params, noiseType: type as any })}
+                          className={cn(
+                            "flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg border-2 transition-all",
+                            params.noiseType === type
+                              ? (isDayMode ? "bg-white border-indigo-900 shadow-md" : "bg-cyan-900/50 border-cyan-400 text-cyan-300 shadow-glow-cyan")
+                              : (isDayMode ? "bg-white/40 border-indigo-100 text-indigo-950/40 hover:border-indigo-200" : "bg-fuchsia-950/40 border-fuchsia-500/10 text-fuchsia-400/40 hover:border-fuchsia-500/30")
+                          )}
+                        >
+                          {type}
+                        </button>
+                      ))}
+                    </div>
+                 </div>
+              </InspectorModule>
+
+              <div className="p-4 pt-8">
+                <InspectorSlider
+                   label="Engine Ceiling (Safety)" value={params.globalIntensity} min={0.2} max={1}
+                   onChange={(v: number) => setParams({ ...params, globalIntensity: v })} isDayMode={isDayMode}
+                />
+              </div>
+
+            </div>
+
+            {/* Export Actions pinned to bottom */}
+            <div className={cn(
+              "p-6 border-t shrink-0 bg-inherit relative z-10",
+              isDayMode ? "border-white/50" : "border-fuchsia-500/20"
+            )}>
+              <AnimatePresence>
+                {showExportOptions && image && !exporting && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    onViewportLeave={() => setGifConfigsVisible(false)}
+                    className={cn(
+                      "absolute bottom-full left-4 right-4 mb-4 p-2 rounded-2xl border-2 shadow-2xl flex flex-col gap-1 backdrop-blur-xl",
+                      isDayMode ? "bg-white/90 border-white/40 kawaii-shadow" : "bg-fuchsia-950/90 border-cyan-400/50 synthwave-shadow"
+                    )}
+                  >
+                    {!gifConfigsVisible ? (
+                      <>
+                        <button
+                          onClick={() => { setShowExportOptions(false); handleExport("mp4"); }}
+                          className={cn(
+                            "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all",
+                            isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
+                          )}
+                        >
+                          Export as MP4 Video
+                        </button>
+                        <button
+                          onClick={() => setGifConfigsVisible(true)}
+                          className={cn(
+                            "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all flex items-center justify-between",
+                            isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100"
+                          )}
+                        >
+                          <span>Export as GIF Animation</span>
+                          <Sparkles className="w-3 h-3 text-cyan-400" />
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        <button
+                          onClick={() => setGifConfigsVisible(false)}
+                          className={cn(
+                            "w-full text-center py-2 text-[10px] font-black uppercase tracking-widest opacity-60 hover:opacity-100",
+                            isDayMode ? "text-indigo-950" : "text-fuchsia-300"
+                          )}
+                        >
+                          ← Back to Formats
+                        </button>
+                        
+                        <div className="px-4 py-3 space-y-3">
+                           <div className="flex items-center justify-between">
+                             <span className={cn("text-[10px] font-black uppercase tracking-widest opacity-60", isDayMode ? "text-indigo-950" : "text-fuchsia-300")}>
+                               GIF Optimization
+                             </span>
+                             <div 
+                               onClick={() => setGifQuality(gifQuality === 'none' ? 'high' : 'none')}
+                               className={cn(
+                                 "w-8 h-4 rounded-full relative cursor-pointer transition-all",
+                                 gifQuality !== 'none' ? (isDayMode ? "bg-indigo-600" : "bg-cyan-400") : "bg-white/10"
+                               )}
+                             >
+                               <motion.div 
+                                 className="absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm"
+                                 animate={{ x: gifQuality !== 'none' ? 16 : 0 }}
+                               />
+                             </div>
+                           </div>
+                           
+                           <p className={cn("text-[9px] leading-tight opacity-50", isDayMode ? "text-indigo-900" : "text-white/70")}>
+                             Reduces resolution, frame rate, and colors to shrink filesize.
+                           </p>
+
+                           <AnimatePresence mode="wait">
+                             {gifQuality !== 'none' && (
+                               <motion.div 
+                                 initial={{ opacity: 0, height: 0 }}
+                                 animate={{ opacity: 1, height: "auto" }}
+                                 exit={{ opacity: 0, height: 0 }}
+                                 className="flex gap-1 overflow-hidden"
+                               >
+                                  {(['high', 'medium', 'low'] as const).map(q => (
+                                    <button
+                                      key={q}
+                                      onClick={() => setGifQuality(q)}
+                                      className={cn(
+                                        "flex-1 py-1.5 text-[9px] font-black uppercase tracking-tighter rounded-lg border transition-all",
+                                        gifQuality === q
+                                          ? (isDayMode ? "bg-indigo-950 text-white border-indigo-950" : "bg-cyan-400 text-black border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.4)]")
+                                          : (isDayMode ? "bg-white/40 border-indigo-950/20 text-indigo-950/60" : "bg-white/5 border-white/10 text-white/40")
+                                      )}
+                                    >
+                                      {q}
+                                    </button>
+                                  ))}
+                               </motion.div>
+                             )}
+                           </AnimatePresence>
+                        </div>
+
+                        <button
+                          onClick={() => { setShowExportOptions(false); setGifConfigsVisible(false); handleExport("gif"); }}
+                          className={cn(
+                            "w-full py-4 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                            isDayMode ? "bg-indigo-950 text-white shadow-xl" : "bg-cyan-400 text-black shadow-[0_0_20px_rgba(34,211,238,0.6)]"
+                          )}
+                        >
+                          Start GIF Export
+                        </button>
+                      </div>
+                    )}
+
+                    <div className={cn("h-px my-1", isDayMode ? "bg-indigo-950/10" : "bg-fuchsia-500/20")} />
+                    <button
+                      onClick={handleExportStill}
+                      disabled={isPlaying}
+                      className={cn(
+                        "w-full text-left px-4 py-3 rounded-xl text-sm font-black transition-all flex items-center justify-between group/still",
+                        isPlaying 
+                          ? "opacity-50 cursor-not-allowed grayscale" 
+                          : (isDayMode ? "hover:bg-pink-100 text-indigo-900" : "hover:bg-cyan-900/50 text-fuchsia-100")
+                      )}
+                    >
+                      <span>Export Still Image</span>
+                      {isPlaying && (
+                        <span className="text-[10px] uppercase tracking-tighter opacity-70 group-hover/still:opacity-100">
+                          Pause to enable
+                        </span>
+                      )}
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <button
+                disabled={!image || exporting}
+                onClick={() => setShowExportOptions(!showExportOptions)}
+                className={cn(
+                  "w-full flex justify-center items-center gap-3 py-3 rounded-2xl text-base font-black shadow-lg transition-all disabled:opacity-50 border-2 disabled:scale-100",
+                  isDayMode 
+                    ? "bg-white border-transparent text-indigo-950 hover:scale-105 kawaii-shadow active:scale-[0.98]" 
+                    : "bg-cyan-400 border-transparent text-fuchsia-950 hover:scale-105 synthwave-shadow active:scale-[0.98]"
+                )}
+              >
+                {exporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5 drop-shadow-md" />}
+                {exporting ? "Exporting..." : "Export"}
+              </button>
+            </div>
+          </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      <style dangerouslySetInnerHTML={{__html: `
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}} />
+    </div>
+  );
+}
