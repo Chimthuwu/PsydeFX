@@ -6,8 +6,15 @@
 export type BlendMode = 'source-over' | 'screen' | 'overlay' | 'add' | 'soft-light' | 'color-dodge' | 'difference';
 export type MaskType = 'none' | 'alpha' | 'edge' | 'luminance' | 'chroma';
 
+export interface AutomationConfig {
+  type: 'sine' | 'triangle' | 'square' | 'saw';
+  speed: number;
+  depth: number;
+}
+
 export interface FXParams {
   // Global
+  automations?: Record<string, AutomationConfig>;
   speed: number;
   globalIntensity: number;
   renderScale: number;

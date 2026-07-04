@@ -3,7 +3,7 @@ import {
   Upload, Settings2, Download, Play, Pause, RefreshCcw, Zap, Layers,
   ImageIcon, Loader2, CheckCircle2, XCircle, Smartphone, Sparkles, Sun, Moon,
   Sliders, Monitor, Cpu, Radio, AlignLeft, LayoutPanelLeft, Workflow, Wand2,
-  Video, Palette, Contrast, Droplet, Wind, CassetteTape, Waves, Ghost
+  Video, Palette, Contrast, Droplet, Wind, CassetteTape, Waves, Ghost, Activity
 } from "lucide-react";
 import { motion, AnimatePresence, Reorder } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -18,35 +18,103 @@ function cn(...inputs: ClassValue[]) {
 }
 
 // Compact, framer-like inspector slider
-function InspectorSlider({ label, value, min, max, step = 0.01, onChange, suffix = "", isDayMode }: any) {
+function InspectorSlider({ label, value, paramKey, params, setParams, min, max, step = 0.01, onChange, suffix = "", isDayMode }: any) {
+  const [showAuto, setShowAuto] = React.useState(false);
   const percentage = ((value - min) / (max - min)) * 100;
+  const auto = params?.automations?.[paramKey];
+
   return (
     <div className="flex flex-col gap-2 w-full">
       <div className={cn("flex justify-between items-center text-[10px] font-black tracking-widest uppercase", isDayMode ? "text-indigo-950/60" : "text-fuchsia-300/60")}>
-        <span>{label}</span>
+        <div className="flex items-center gap-2">
+           <span>{label}</span>
+           {paramKey && (
+             <button 
+               onClick={() => setShowAuto(!showAuto)} 
+               className={cn("p-1 rounded opacity-50 hover:opacity-100 transition-all", auto ? "opacity-100 text-cyan-400 drop-shadow-md" : "")}
+               title="Automate with LFO"
+             >
+                <Activity className="w-3 h-3" />
+             </button>
+           )}
+        </div>
         <span className="font-mono">
           {typeof value === 'number' ? value.toFixed(2) : value}{suffix}
         </span>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
-        className={cn(
-          "w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none transition-all",
-          isDayMode 
-             ? "bg-indigo-100/50 [&::-webkit-slider-thumb]:bg-indigo-600" 
-             : "bg-fuchsia-950/50 [&::-webkit-slider-thumb]:bg-cyan-400"
+      <div className="relative">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(parseFloat(e.target.value))}
+          className={cn(
+            "w-full h-1.5 rounded-full appearance-none cursor-pointer outline-none transition-all",
+            isDayMode 
+               ? "bg-indigo-100/50 [&::-webkit-slider-thumb]:bg-indigo-600" 
+               : "bg-fuchsia-950/50 [&::-webkit-slider-thumb]:bg-cyan-400"
+          )}
+          style={{
+            background: isDayMode 
+               ? `linear-gradient(to right, #4f46e5 ${percentage}%, rgba(79, 70, 229, 0.1) ${percentage}%)`
+               : `linear-gradient(to right, #22d3ee ${percentage}%, rgba(34, 211, 238, 0.1) ${percentage}%)`
+          }}
+        />
+        {/* Animated indicator showing the LFO offset */}
+        {auto && (
+          <motion.div
+             className={cn("absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full pointer-events-none shadow-lg", isDayMode ? "bg-pink-500" : "bg-white")}
+             animate={{ 
+               // This is a CSS approximation since the real math happens in the engine loop
+               left: `calc(${percentage}% + ${(auto.depth / (max - min)) * 100}%)`
+             }}
+             transition={{
+                duration: 1 / auto.speed,
+                repeat: Infinity,
+                repeatType: auto.type === 'sine' || auto.type === 'triangle' ? 'reverse' : 'loop',
+                ease: auto.type === 'sine' ? 'easeInOut' : 'linear'
+             }}
+          />
         )}
-        style={{
-          background: isDayMode 
-             ? `linear-gradient(to right, #4f46e5 ${percentage}%, rgba(79, 70, 229, 0.1) ${percentage}%)`
-             : `linear-gradient(to right, #22d3ee ${percentage}%, rgba(34, 211, 238, 0.1) ${percentage}%)`
-        }}
-      />
+      </div>
+      
+      <AnimatePresence>
+        {showAuto && paramKey && (
+          <motion.div 
+            initial={{ opacity: 0, height: 0 }} 
+            animate={{ opacity: 1, height: 'auto' }} 
+            exit={{ opacity: 0, height: 0 }} 
+            className="flex flex-col gap-3 p-3 mt-1 rounded-xl border overflow-hidden"
+            style={{
+              borderColor: isDayMode ? 'rgba(79,70,229,0.1)' : 'rgba(217,70,239,0.2)',
+              backgroundColor: isDayMode ? 'rgba(79,70,229,0.03)' : 'rgba(0,0,0,0.2)'
+            }}
+          >
+             <div className="flex items-center justify-between mb-1">
+                <span className={cn("text-[9px] uppercase font-black tracking-widest", isDayMode ? "text-indigo-900" : "text-fuchsia-300")}>LFO Automation</span>
+                <InspectorToggle 
+                   active={!!auto} 
+                   onChange={() => {
+                     const newAuto = { ...(params.automations || {}) };
+                     if (auto) delete newAuto[paramKey];
+                     else newAuto[paramKey] = { type: 'sine', speed: 1.0, depth: (max - min) * 0.2 };
+                     setParams({ ...params, automations: newAuto });
+                   }} 
+                   isDayMode={isDayMode} 
+                />
+             </div>
+             {auto && (
+               <div className="flex flex-col gap-3 pl-2 border-l-2" style={{ borderColor: isDayMode ? 'rgba(79,70,229,0.2)' : 'rgba(34,211,238,0.3)'}}>
+                 <InspectorSelect label="Waveform" value={auto.type} options={['sine', 'triangle', 'saw', 'square']} onChange={(v:any) => setParams({...params, automations: {...params.automations, [paramKey]: {...auto, type: v}}})} isDayMode={isDayMode} />
+                 <InspectorSlider label="Speed" value={auto.speed} min={0.1} max={10} step={0.1} suffix=" Hz" onChange={(v:any) => setParams({...params, automations: {...params.automations, [paramKey]: {...auto, speed: v}}})} isDayMode={isDayMode} />
+                 <InspectorSlider label="Amplitude" value={auto.depth} min={0} max={(max - min)} onChange={(v:any) => setParams({...params, automations: {...params.automations, [paramKey]: {...auto, depth: v}}})} isDayMode={isDayMode} />
+               </div>
+             )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -377,7 +445,28 @@ export default function App() {
     (time: number) => {
       if (isPlaying && image && canvasRef.current) {
         const elapsed = (time - startTimeRef.current) / 1000;
-        const resultCanvas = fxProcessor.process(params, elapsed);
+        
+        // Apply automations dynamically
+        let renderParams = params;
+        if (params.automations && Object.keys(params.automations).length > 0) {
+          renderParams = { ...params };
+          for (const [key, autoRaw] of Object.entries(params.automations)) {
+             const auto = autoRaw as any;
+             let lfo = 0;
+             const phase = elapsed * auto.speed * Math.PI * 2;
+             switch(auto.type) {
+               case 'sine': lfo = Math.sin(phase); break;
+               case 'triangle': lfo = Math.abs((phase / Math.PI) % 2 - 1) * 2 - 1; break;
+               case 'square': lfo = Math.sin(phase) > 0 ? 1 : -1; break;
+               case 'saw': lfo = (phase / Math.PI) % 2 - 1; break;
+             }
+             const baseValue = Number(params[key as keyof FXParams]) || 0;
+             (renderParams as any)[key] = baseValue + lfo * auto.depth;
+          }
+        }
+
+        const resultCanvas = fxProcessor.process(renderParams, elapsed);
+        
         if (canvasRef.current.width !== resultCanvas.width)
           canvasRef.current.width = resultCanvas.width;
         if (canvasRef.current.height !== resultCanvas.height)
@@ -930,7 +1019,7 @@ export default function App() {
               
               <div className="p-4 pt-6">
                 <InspectorSlider
-                   label="Render Scale (Performance)" value={params.renderScale} min={0.1} max={1} step={0.05}
+                   label="Render Scale (Performance)" value={params.renderScale} paramKey="renderScale" params={params} setParams={setParams} min={0.1} max={1} step={0.05}
                    onChange={(v: number) => setParams({ ...params, renderScale: v })} isDayMode={isDayMode}
                 />
               </div>
@@ -977,20 +1066,16 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "base" ? null : "base")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Brightness" value={params.brightness} min={0} max={2}
+                 <InspectorSlider label="Brightness" value={params.brightness} paramKey="brightness" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, brightness: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Contrast" value={params.contrast} min={0} max={2}
+                 <InspectorSlider label="Contrast" value={params.contrast} paramKey="contrast" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, contrast: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Saturation" value={params.saturation} min={0} max={2}
+                 <InspectorSlider label="Saturation" value={params.saturation} paramKey="saturation" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, saturation: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Color Hue" value={params.hue} min={-180} max={180} step={1} suffix="°"
+                 <InspectorSlider label="Color Hue" value={params.hue} paramKey="hue" params={params} setParams={setParams} min={-180} max={180} step={1} suffix="°"
                     onChange={(v: number) => setParams({ ...params, hue: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1004,20 +1089,16 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "bloom" ? null : "bloom")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Intensity" value={params.bloomIntensity} min={0} max={2}
+                 <InspectorSlider label="Intensity" value={params.bloomIntensity} paramKey="bloomIntensity" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, bloomIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Radius" value={params.bloomRadius} min={0} max={100}
+                 <InspectorSlider label="Radius" value={params.bloomRadius} paramKey="bloomRadius" params={params} setParams={setParams} min={0} max={100}
                     onChange={(v: number) => setParams({ ...params, bloomRadius: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Threshold" value={params.bloomThreshold} min={0} max={1}
+                 <InspectorSlider label="Threshold" value={params.bloomThreshold} paramKey="bloomThreshold" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, bloomThreshold: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Chromatic" value={params.bloomChromatic} min={0} max={20}
+                 <InspectorSlider label="Chromatic" value={params.bloomChromatic} paramKey="bloomChromatic" params={params} setParams={setParams} min={0} max={20}
                     onChange={(v: number) => setParams({ ...params, bloomChromatic: v })} isDayMode={isDayMode}
                  />
                  <InspectorSelect
@@ -1036,16 +1117,13 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "refract" ? null : "refract")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Intensity" value={params.refractIntensity} min={0} max={1}
+                 <InspectorSlider label="Intensity" value={params.refractIntensity} paramKey="refractIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, refractIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Flow Scale" value={params.refractFlowScale} min={0.1} max={5}
+                 <InspectorSlider label="Flow Scale" value={params.refractFlowScale} paramKey="refractFlowScale" params={params} setParams={setParams} min={0.1} max={5}
                     onChange={(v: number) => setParams({ ...params, refractFlowScale: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Motion Speed" value={params.refractSpeed} min={0} max={2}
+                 <InspectorSlider label="Motion Speed" value={params.refractSpeed} paramKey="refractSpeed" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, refractSpeed: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1059,20 +1137,16 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "tape" ? null : "tape")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Signal Decay" value={params.tapeIntensity} min={0} max={1}
+                 <InspectorSlider label="Signal Decay" value={params.tapeIntensity} paramKey="tapeIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, tapeIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Chroma Bleed" value={params.tapeBleed} min={0} max={1}
+                 <InspectorSlider label="Chroma Bleed" value={params.tapeBleed} paramKey="tapeBleed" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, tapeBleed: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="RF Shimmer" value={params.tapeShimmer} min={0} max={1}
+                 <InspectorSlider label="RF Shimmer" value={params.tapeShimmer} paramKey="tapeShimmer" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, tapeShimmer: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Tape Noise" value={params.tapeNoise} min={0} max={0.5}
+                 <InspectorSlider label="Tape Noise" value={params.tapeNoise} paramKey="tapeNoise" params={params} setParams={setParams} min={0} max={0.5}
                     onChange={(v: number) => setParams({ ...params, tapeNoise: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1126,12 +1200,10 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "aura" ? null : "aura")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Intensity" value={params.auraIntensity} min={0} max={1}
+                 <InspectorSlider label="Intensity" value={params.auraIntensity} paramKey="auraIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, auraIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Flow Amount" value={params.auraFlow} min={0} max={2}
+                 <InspectorSlider label="Flow Amount" value={params.auraFlow} paramKey="auraFlow" params={params} setParams={setParams} min={0} max={2}
                     onChange={(v: number) => setParams({ ...params, auraFlow: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1145,8 +1217,7 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "smear" ? null : "smear")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Persistence" value={params.smearAmount} min={0} max={0.95}
+                 <InspectorSlider label="Persistence" value={params.smearAmount} paramKey="smearAmount" params={params} setParams={setParams} min={0} max={0.95}
                     onChange={(v: number) => setParams({ ...params, smearAmount: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1160,12 +1231,10 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "pearl" ? null : "pearl")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Iridescence" value={params.pearlIntensity} min={0} max={1}
+                 <InspectorSlider label="Iridescence" value={params.pearlIntensity} paramKey="pearlIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, pearlIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Chrome Reflect" value={params.pearlChrome} min={0} max={1}
+                 <InspectorSlider label="Chrome Reflect" value={params.pearlChrome} paramKey="pearlChrome" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, pearlChrome: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1179,12 +1248,10 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "halation" ? null : "halation")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Glow Strength" value={params.halationIntensity} min={0} max={1}
+                 <InspectorSlider label="Glow Strength" value={params.halationIntensity} paramKey="halationIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, halationIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Radius" value={params.halationRadius} min={0} max={50}
+                 <InspectorSlider label="Radius" value={params.halationRadius} paramKey="halationRadius" params={params} setParams={setParams} min={0} max={50}
                     onChange={(v: number) => setParams({ ...params, halationRadius: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1203,16 +1270,13 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "glitch" ? null : "glitch")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Intensity" value={params.glitchAmount} min={0} max={1}
+                 <InspectorSlider label="Intensity" value={params.glitchAmount} paramKey="glitchAmount" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, glitchAmount: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Speed" value={params.glitchSpeed} min={0} max={2} suffix="x"
+                 <InspectorSlider label="Speed" value={params.glitchSpeed} paramKey="glitchSpeed" params={params} setParams={setParams} min={0} max={2} suffix="x"
                     onChange={(v: number) => setParams({ ...params, glitchSpeed: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Tear Scale" value={params.glitchSize} min={0} max={1}
+                 <InspectorSlider label="Tear Scale" value={params.glitchSize} paramKey="glitchSize" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, glitchSize: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1226,8 +1290,7 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "spatial" ? null : "spatial")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Shift Distance" value={params.chanShift} min={0} max={50} suffix="px"
+                 <InspectorSlider label="Shift Distance" value={params.chanShift} paramKey="chanShift" params={params} setParams={setParams} min={0} max={50} suffix="px"
                     onChange={(v: number) => setParams({ ...params, chanShift: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1294,12 +1357,10 @@ export default function App() {
                       ))}
                     </div>
                  </div>
-                 <InspectorSlider
-                    label="Warp Intensity" value={params.warpIntensity} min={0} max={50}
+                 <InspectorSlider label="Warp Intensity" value={params.warpIntensity} paramKey="warpIntensity" params={params} setParams={setParams} min={0} max={50}
                     onChange={(v: number) => setParams({ ...params, warpIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="LFO Frequency" value={params.speed} min={0} max={5} step={0.1} suffix="Hz"
+                 <InspectorSlider label="LFO Frequency" value={params.speed} paramKey="speed" params={params} setParams={setParams} min={0} max={5} step={0.1} suffix="Hz"
                     onChange={(v: number) => setParams({ ...params, speed: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1313,12 +1374,10 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "bleed" ? null : "bleed")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="LFO Amplitude" value={params.hueShift} min={0} max={360} suffix="°"
+                 <InspectorSlider label="LFO Amplitude" value={params.hueShift} paramKey="hueShift" params={params} setParams={setParams} min={0} max={360} suffix="°"
                     onChange={(v: number) => setParams({ ...params, hueShift: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="LFO Frequency" value={params.colorSpeed} min={0} max={5} step={0.1} suffix="Hz"
+                 <InspectorSlider label="LFO Frequency" value={params.colorSpeed} paramKey="colorSpeed" params={params} setParams={setParams} min={0} max={5} step={0.1} suffix="Hz"
                     onChange={(v: number) => setParams({ ...params, colorSpeed: v })} isDayMode={isDayMode}
                  />
                  
@@ -1343,8 +1402,7 @@ export default function App() {
                  </div>
 
                  <div className="pt-2">
-                    <InspectorSlider
-                        label="Temporal Bleed" value={params.bleedIntensity} min={0} max={1} step={0.01}
+                    <InspectorSlider label="Temporal Bleed" value={params.bleedIntensity} paramKey="bleedIntensity" params={params} setParams={setParams} min={0} max={1} step={0.01}
                         onChange={(v: number) => setParams({ ...params, bleedIntensity: v })} isDayMode={isDayMode}
                     />
                  </div>
@@ -1368,12 +1426,10 @@ export default function App() {
                     label="Key Color" value={params.bgKeyColor}
                     onChange={(v: string) => setParams({ ...params, bgKeyColor: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Threshold" value={params.bgThreshold} min={0} max={1}
+                 <InspectorSlider label="Threshold" value={params.bgThreshold} paramKey="bgThreshold" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, bgThreshold: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Smoothing" value={params.bgSmoothing} min={0} max={1}
+                 <InspectorSlider label="Smoothing" value={params.bgSmoothing} paramKey="bgSmoothing" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, bgSmoothing: v })} isDayMode={isDayMode}
                  />
               </InspectorModule>
@@ -1402,7 +1458,7 @@ export default function App() {
                     <InspectorToggle active={params.asmKaleidoEnable} onChange={() => setParams({...params, asmKaleidoEnable: !params.asmKaleidoEnable})} isDayMode={isDayMode} />
                  </div>
                  {params.asmKaleidoEnable && (
-                     <InspectorSlider label="Amount" value={params.asmKaleidoAmount} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmKaleidoAmount: v })} isDayMode={isDayMode} />
+                     <InspectorSlider label="Amount" value={params.asmKaleidoAmount} paramKey="asmKaleidoAmount" params={params} setParams={setParams} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmKaleidoAmount: v })} isDayMode={isDayMode} />
                  )}
 
                  <div className="flex items-center justify-between mt-4 mb-1">
@@ -1410,7 +1466,7 @@ export default function App() {
                     <InspectorToggle active={params.asmRGBTricksEnable} onChange={() => setParams({...params, asmRGBTricksEnable: !params.asmRGBTricksEnable})} isDayMode={isDayMode} />
                  </div>
                  {params.asmRGBTricksEnable && (
-                     <InspectorSlider label="Amount" value={params.asmRGBTricksAmount} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmRGBTricksAmount: v })} isDayMode={isDayMode} />
+                     <InspectorSlider label="Amount" value={params.asmRGBTricksAmount} paramKey="asmRGBTricksAmount" params={params} setParams={setParams} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmRGBTricksAmount: v })} isDayMode={isDayMode} />
                  )}
 
                  <div className="flex items-center justify-between mt-4 mb-1">
@@ -1418,7 +1474,7 @@ export default function App() {
                     <InspectorToggle active={params.asmHueRedEnable} onChange={() => setParams({...params, asmHueRedEnable: !params.asmHueRedEnable})} isDayMode={isDayMode} />
                  </div>
                  {params.asmHueRedEnable && (
-                     <InspectorSlider label="Amount" value={params.asmHueRedAmount} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmHueRedAmount: v })} isDayMode={isDayMode} />
+                     <InspectorSlider label="Amount" value={params.asmHueRedAmount} paramKey="asmHueRedAmount" params={params} setParams={setParams} min={0} max={200} onChange={(v: number) => setParams({ ...params, asmHueRedAmount: v })} isDayMode={isDayMode} />
                  )}
 
                  <div className="flex items-center justify-between mt-4 mb-1">
@@ -1426,7 +1482,7 @@ export default function App() {
                     <InspectorToggle active={params.asmChanShiftEnable} onChange={() => setParams({...params, asmChanShiftEnable: !params.asmChanShiftEnable})} isDayMode={isDayMode} />
                  </div>
                  {params.asmChanShiftEnable && (
-                     <InspectorSlider label="Amount" value={params.asmChanShiftAmount} min={0} max={500} onChange={(v: number) => setParams({ ...params, asmChanShiftAmount: v })} isDayMode={isDayMode} />
+                     <InspectorSlider label="Amount" value={params.asmChanShiftAmount} paramKey="asmChanShiftAmount" params={params} setParams={setParams} min={0} max={500} onChange={(v: number) => setParams({ ...params, asmChanShiftAmount: v })} isDayMode={isDayMode} />
                  )}
 
                  <div className="flex items-center justify-between mt-4 mb-1">
@@ -1434,7 +1490,7 @@ export default function App() {
                     <InspectorToggle active={params.asmChanMultEnable} onChange={() => setParams({...params, asmChanMultEnable: !params.asmChanMultEnable})} isDayMode={isDayMode} />
                  </div>
                  {params.asmChanMultEnable && (
-                     <InspectorSlider label="Amount" value={params.asmChanMultAmount} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmChanMultAmount: v })} isDayMode={isDayMode} />
+                     <InspectorSlider label="Amount" value={params.asmChanMultAmount} paramKey="asmChanMultAmount" params={params} setParams={setParams} min={0} max={255} onChange={(v: number) => setParams({ ...params, asmChanMultAmount: v })} isDayMode={isDayMode} />
                  )}
               </InspectorModule>
 
@@ -1447,12 +1503,10 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "aesthetic" ? null : "aesthetic")}
                 isDayMode={isDayMode}
               >
-                 <InspectorSlider
-                    label="Kirlian Aurora" value={params.kirlianIntensity} min={0} max={1}
+                 <InspectorSlider label="Kirlian Aurora" value={params.kirlianIntensity} paramKey="kirlianIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, kirlianIntensity: v })} isDayMode={isDayMode}
                  />
-                 <InspectorSlider
-                    label="Noise Intensity" value={params.noiseIntensity} min={0} max={1}
+                 <InspectorSlider label="Noise Intensity" value={params.noiseIntensity} paramKey="noiseIntensity" params={params} setParams={setParams} min={0} max={1}
                     onChange={(v: number) => setParams({ ...params, noiseIntensity: v })} isDayMode={isDayMode}
                  />
                  <div className="space-y-3">
@@ -1477,8 +1531,7 @@ export default function App() {
               </InspectorModule>
 
               <div className="p-4 pt-8">
-                <InspectorSlider
-                   label="Engine Ceiling (Safety)" value={params.globalIntensity} min={0.2} max={1}
+                <InspectorSlider label="Engine Ceiling (Safety)" value={params.globalIntensity} paramKey="globalIntensity" params={params} setParams={setParams} min={0.2} max={1}
                    onChange={(v: number) => setParams({ ...params, globalIntensity: v })} isDayMode={isDayMode}
                 />
               </div>

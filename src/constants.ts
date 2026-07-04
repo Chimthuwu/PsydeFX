@@ -7,6 +7,7 @@ import { Preset, FXParams } from './types';
 
 export const DEFAULT_PARAMS: FXParams = {
   // Global
+  automations: {},
   speed: 1.0,
   globalIntensity: 1.0,
   renderScale: 1.0,
