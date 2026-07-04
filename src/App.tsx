@@ -184,7 +184,8 @@ function InspectorModule({
 }
 
 export default function App() {
-  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [image, setImage] = useState<HTMLImageElement | HTMLVideoElement | null>(null);
+  const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
   const [params, setParams] = useState<FXParams>(DEFAULT_PARAMS);
   const [isPlaying, setIsPlaying] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -258,21 +259,69 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pipCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const requestRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(performance.now());
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Stop Webcam
+  const stopWebcam = useCallback(() => {
+    if (webcamStream) {
+      webcamStream.getTracks().forEach(track => track.stop());
+      setWebcamStream(null);
+    }
+  }, [webcamStream]);
+
   // Handle Preset Change
   const applyPreset = (id: string) => {
     if (activePreset === id) {
-      setParams(DEFAULT_PARAMS);
+      setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
       setActivePreset("");
       return;
     }
     const preset = PRESETS.find((p) => p.id === id);
     if (preset) {
-      setParams(preset.params);
+      setParams({ ...preset.params, renderScale: params.renderScale, effectOrder: params.effectOrder });
       setActivePreset(id);
+    }
+  };
+
+  const handleWebcamToggle = async () => {
+    if (webcamStream) {
+      stopWebcam();
+      setImage(null);
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+        setWebcamStream(stream);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.onloadedmetadata = () => {
+             videoRef.current?.play();
+             setImage(videoRef.current);
+             setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
+             setActivePreset("");
+             
+             let w = videoRef.current!.videoWidth;
+             let h = videoRef.current!.videoHeight;
+             const MAX_DIM = 1200;
+             if (w > MAX_DIM || h > MAX_DIM) {
+               const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+               w = Math.floor(w * ratio);
+               h = Math.floor(h * ratio);
+             }
+             if (canvasRef.current) {
+                canvasRef.current.width = w;
+                canvasRef.current.height = h;
+             }
+             fxProcessor.resize(w, h);
+             fxProcessor.setSource(videoRef.current!);
+          };
+        }
+      } catch (err) {
+        console.error("Error accessing webcam", err);
+        alert("Failed to access webcam.");
+      }
     }
   };
 
@@ -285,8 +334,9 @@ export default function App() {
     reader.onload = (event) => {
       const img = new Image();
       img.onload = () => {
+        stopWebcam();
         setImage(img);
-        setParams(DEFAULT_PARAMS);
+        setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
         setActivePreset("");
         
         // Define bounded resolution for fxProcessor
@@ -395,10 +445,19 @@ export default function App() {
       setExportStatus("Generating Frames...");
       
       const isGif = format === 'gif';
+      
+      let duration = 4;
+      let fps = isGif ? (gifQuality === 'low' ? 12 : gifQuality === 'medium' ? 15 : gifQuality === 'high' ? 18 : 24) : 24;
+      
+      // Limit to max 200 frames for GIF
+      if (isGif && (duration * fps) > 200) {
+          duration = Math.floor(200 / fps);
+      }
+
       const settings: ExportSettings = {
         format,
-        duration: 4,
-        fps: isGif ? (gifQuality === 'low' ? 12 : gifQuality === 'medium' ? 15 : gifQuality === 'high' ? 18 : 24) : 24,
+        duration,
+        fps,
         scale: isGif ? (gifQuality === 'low' ? 0.5 : gifQuality === 'medium' ? 0.75 : 1) : 1,
         quality: 23,
         gifColors: gifQuality === 'low' ? 64 : gifQuality === 'medium' ? 128 : 256,
@@ -487,6 +546,8 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <video ref={videoRef} className="hidden" playsInline muted />
 
       {/* Left Tool Rail - Presets */}
       <AnimatePresence initial={false}>
@@ -673,6 +734,19 @@ export default function App() {
                     Drag and drop or click to browse
                   </p>
                 </label>
+                
+                <button
+                  onClick={handleWebcamToggle}
+                  className={cn(
+                    "mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 font-black tracking-wide transition-all shadow-md",
+                    isDayMode 
+                      ? "border-pink-200 bg-white hover:bg-pink-50 text-pink-600 kawaii-shadow"
+                      : "border-cyan-500/30 bg-fuchsia-950/40 hover:bg-cyan-900/40 text-cyan-400 synthwave-shadow"
+                  )}
+                >
+                  <Video className="w-5 h-5" />
+                  Use Webcam
+                </button>
               </motion.div>
             ) : (
               <motion.div
@@ -708,8 +782,9 @@ export default function App() {
                   <div className={cn("w-1 h-1 rounded-full", isDayMode ? "bg-pink-200" : "bg-fuchsia-500/50")} />
                   <button
                     onClick={() => {
+                        stopWebcam();
                         setImage(null);
-                        setParams(DEFAULT_PARAMS);
+                        setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
                         setActivePreset("");
                     }}
                     className={cn(
@@ -844,6 +919,62 @@ export default function App() {
             {/* Modules */}
             <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
               
+              <div className="p-4 pt-6">
+                <InspectorSlider
+                   label="Render Scale (Performance)" value={params.renderScale} min={0.1} max={1} step={0.05}
+                   onChange={(v: number) => setParams({ ...params, renderScale: v })} isDayMode={isDayMode}
+                />
+              </div>
+
+              <InspectorModule
+                icon={Workflow}
+                label="Effect Chain Order"
+                active={true}
+                onToggle={() => {}}
+                expanded={expandedId === "order"}
+                onExpand={() => setExpandedId(expandedId === "order" ? null : "order")}
+                isDayMode={isDayMode}
+              >
+                <div className="flex flex-col gap-2">
+                  {params.effectOrder.map((effect, idx) => (
+                    <div key={effect} className={cn(
+                      "flex items-center justify-between p-2 rounded-lg border text-xs font-bold uppercase tracking-widest",
+                      isDayMode ? "bg-white border-indigo-100 text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-100"
+                    )}>
+                      <span>{effect.replace('bgRemove', 'Chroma').replace('warp', 'Liquify')}</span>
+                      <div className="flex gap-1">
+                        <button 
+                          disabled={idx === 0}
+                          onClick={() => {
+                            const newOrder = [...params.effectOrder];
+                            const temp = newOrder[idx];
+                            newOrder[idx] = newOrder[idx - 1];
+                            newOrder[idx - 1] = temp;
+                            setParams({ ...params, effectOrder: newOrder });
+                          }}
+                          className={cn("p-1 rounded opacity-50 hover:opacity-100 disabled:opacity-10", isDayMode ? "hover:bg-indigo-50" : "hover:bg-fuchsia-900")}
+                        >
+                          ↑
+                        </button>
+                        <button 
+                          disabled={idx === params.effectOrder.length - 1}
+                          onClick={() => {
+                            const newOrder = [...params.effectOrder];
+                            const temp = newOrder[idx];
+                            newOrder[idx] = newOrder[idx + 1];
+                            newOrder[idx + 1] = temp;
+                            setParams({ ...params, effectOrder: newOrder });
+                          }}
+                          className={cn("p-1 rounded opacity-50 hover:opacity-100 disabled:opacity-10", isDayMode ? "hover:bg-indigo-50" : "hover:bg-fuchsia-900")}
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </InspectorModule>
+
               <InspectorModule
                 icon={Contrast}
                 label="Base Image"

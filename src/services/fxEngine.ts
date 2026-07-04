@@ -107,8 +107,9 @@ export class FXProcessor {
   private tempCtx: CanvasRenderingContext2D;
   private feedbackCanvas: HTMLCanvasElement;
   private feedbackCtx: CanvasRenderingContext2D;
-  private sourceImage: HTMLImageElement | null = null;
+  private sourceImage: HTMLImageElement | HTMLVideoElement | null = null;
   private time = 0;
+  private currentScale = 1.0;
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -131,9 +132,8 @@ export class FXProcessor {
     });
   }
 
-  setSource(img: HTMLImageElement) {
+  setSource(img: HTMLImageElement | HTMLVideoElement) {
     this.sourceImage = img;
-    this.resize(img.width, img.height);
   }
 
   private setBlendMode(ctx: CanvasRenderingContext2D, mode: BlendMode) {
@@ -151,43 +151,108 @@ export class FXProcessor {
   process(params: FXParams, time: number): HTMLCanvasElement {
     if (!this.sourceImage) return this.canvas;
     this.time = time;
+    
+    // Scale optimization
+    const targetScale = params.renderScale || 1.0;
+    const baseW = this.sourceImage.width;
+    const baseH = this.sourceImage.height;
+    // Bound the max resolution based on scale
+    const MAX_DIM = 1200;
+    let w = baseW;
+    let h = baseH;
+    if (w > MAX_DIM || h > MAX_DIM) {
+        const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+        w = Math.floor(w * ratio);
+        h = Math.floor(h * ratio);
+    }
+    w = Math.max(1, Math.floor(w * targetScale));
+    h = Math.max(1, Math.floor(h * targetScale));
+
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+       this.resize(w, h);
+       this.currentScale = targetScale;
+    }
+
     const { width, height } = this.canvas;
 
-    // 1. Initial State: Draw source
-    this.tempCtx.clearRect(0, 0, width, height);
-    this.tempCtx.drawImage(this.sourceImage, 0, 0, width, height);
+    // Initial State: Draw source
+    this.ctx.globalCompositeOperation = 'source-over';
+    this.ctx.globalAlpha = 1.0;
+    this.ctx.clearRect(0, 0, width, height);
+    this.ctx.drawImage(this.sourceImage, 0, 0, width, height);
     
-    // 2. Optimized Pixel Pipeline (Consolidated into minimal passes)
-    this.applyUnifiedPixelPipeline(params);
+    // Process Effects in Order
+    const order = params.effectOrder || [];
+    for (const effect of order) {
+        switch(effect) {
+            case 'bgRemove': if (params.bgRemoveEnable) this.applyBgRemove(params); break;
+            case 'warp': this.applyWarp(params); break;
+            case 'color': this.applyColor(params); break;
+            case 'gradient': if (params.gradientEnable) this.applyGradient(params); break;
+            case 'pearl': if (params.pearlEnable) this.applyPearl(params); break;
+            case 'vhs': this.applyVHS(params); break;
+            case 'bloom': if (params.bloomEnable) this.applySpectralBloom(params); break;
+            case 'halation': if (params.halationEnable) this.applyRGBHalation(params); break;
+            case 'aura': if (params.auraEnable) this.applyAuraField(params); break;
+            case 'smear': if (params.smearEnable) this.applyDreamSmear(params); break;
+            case 'displace': this.applyDisplace(params); break;
+        }
+    }
 
-    // 3. Effects that require separate passes (Bloom, Halation, Feedback)
-    if (params.bloomEnable) this.applySpectralBloom(params);
-    if (params.halationEnable) this.applyRGBHalation(params);
-    if (params.smearEnable) this.applyDreamSmear(params);
+    // Apply global intensity/pulse at the very end
+    if (params.fadePulse || params.globalIntensity !== 1.0) {
+        const pulseAlpha = params.fadePulse ? (Math.sin(this.time * 2) * 0.5 + 0.5) : 1.0;
+        const finalAlpha = params.globalIntensity * pulseAlpha;
+        if (finalAlpha !== 1.0) {
+            this.tempCtx.clearRect(0, 0, width, height);
+            this.tempCtx.drawImage(this.canvas, 0, 0);
+            this.ctx.clearRect(0, 0, width, height);
+            this.ctx.globalAlpha = finalAlpha;
+            this.ctx.drawImage(this.tempCanvas, 0, 0);
+            this.ctx.globalAlpha = 1.0;
+        }
+    }
 
     return this.canvas;
   }
 
-  private applyUnifiedPixelPipeline(params: FXParams) {
-    const { width, height } = this.canvas;
-    const sourceData = this.tempCtx.getImageData(0, 0, width, height);
-    const targetData = this.ctx.createImageData(width, height);
-    const src = sourceData.data;
-    const dst = targetData.data;
+  // --- Modular Passes ---
 
+  private applyBgRemove(params: FXParams) {
+    const { width, height } = this.canvas;
+    const imageData = this.ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
     const [kr, kg, kb] = hexToRgb(params.bgKeyColor);
-    const palette = GRADIENTS[params.gradientPalette] || GRADIENTS.magma;
+    const [kh, ks, kv] = rgbToHsv(kr, kg, kb);
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      const [h, s, v] = rgbToHsv(data[i], data[i+1], data[i+2]);
+      
+      let hueDiff = Math.abs(h - kh);
+      if (hueDiff > 0.5) hueDiff = 1.0 - hueDiff;
+      const satDiff = Math.abs(s - ks);
+      
+      const d = Math.sqrt(hueDiff * hueDiff * 4.0 + satDiff * satDiff);
+      
+      const alpha = Math.max(0, Math.min(1, (d - params.bgThreshold) / Math.max(0.0001, params.bgSmoothing)));
+      data[i+3] *= alpha;
+    }
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyWarp(params: FXParams) {
+    if (!params.refractEnable && params.warpType === 'none' && (!params.asmKaleidoEnable || params.asmKaleidoAmount <= 0)) return;
     
-    // --- Pre-calculate Global Modulation ---
-    const lfoValue = getLFO(params.lfoShape, this.time, params.colorSpeed);
-    const totalHueShift = (params.hue / 360) + (lfoValue * params.hueShift / 360);
-    const pulseAlpha = params.fadePulse ? (Math.sin(this.time * 2) * 0.5 + 0.5) : 1.0;
+    const { width, height } = this.canvas;
+    this.tempCtx.clearRect(0, 0, width, height);
+    this.tempCtx.drawImage(this.canvas, 0, 0);
+    const srcData = this.tempCtx.getImageData(0, 0, width, height).data;
+    const tgtData = this.ctx.createImageData(width, height);
+    const dst = tgtData.data;
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const idx = (y * width + x) * 4;
-        
-        // --- 1. Warp / Refraction (Liquify) ---
         let sx = x;
         let sy = y;
         
@@ -219,142 +284,147 @@ export class FXProcessor {
           sy = ((sy % height) + height) % height;
         }
 
-        // Clamp source coordinates
         sx = Math.max(0, Math.min(width - 1, sx));
         sy = Math.max(0, Math.min(height - 1, sy));
+        
         const sIdx = (Math.floor(sy) * width + Math.floor(sx)) * 4;
-
-        let r = src[sIdx];
-        let g = src[sIdx+1];
-        let b = src[sIdx+2];
-        let a = src[sIdx+3];
-
-        if (params.asmChanShiftEnable && params.asmChanShiftAmount > 0) {
-             const shift = Math.floor(params.asmChanShiftAmount / 5);
-             const sx_r = Math.floor(((sx - shift) % width) + width) % width;
-             const sy_b = Math.floor(((sy + shift) % height) + height) % height;
-             r = src[(Math.floor(sy) * width + sx_r) * 4];
-             b = src[(sy_b * width + Math.floor(sx)) * 4];
-        }
-
-        if (a === 0) continue;
-
-        // --- 2. Background Removal ---
-        if (params.bgRemoveEnable) {
-          const d = Math.sqrt(Math.pow(r - kr, 2) + Math.pow(g - kg, 2) + Math.pow(b - kb, 2)) / 441.67;
-          const alpha = Math.max(0, Math.min(1, (d - params.bgThreshold) / Math.max(0.0001, params.bgSmoothing)));
-          a *= alpha;
-        }
-
-        if (a === 0) continue;
-
-        // --- 3. Base Controls & Colour Shift ---
-        let [h, s, v] = rgbToHsv(r, g, b);
-        h = (h + totalHueShift + 1) % 1;
-        s = Math.max(0, Math.min(1, s * params.saturation));
-        v = v * params.brightness;
-        v = (v - 0.5) * params.contrast + 0.5;
-        v = Math.max(0, Math.min(1, v));
-        [r, g, b] = hsvToRgb(h, s, v);
-
-        if (params.asmHueRedEnable && params.asmHueRedAmount > 0) {
-            let [h_r, s_r, v_r] = rgbToHsv(r, g, b);
-            h_r = (h_r + (r / 255.0) * (params.asmHueRedAmount / 25.0)) % 1;
-            [r, g, b] = hsvToRgb(h_r, s_r, v_r);
-        }
-
-        if (params.asmChanMultEnable && params.asmChanMultAmount > 0) {
-            const rm = (r ^ g ^ g) % 256;
-            const gm = (r ^ g) % 256;
-            r = (r ^ rm) % 256;
-            g = (g ^ gm) % 256;
-        }
-
-        if (params.asmRGBTricksEnable && params.asmRGBTricksAmount > 0) {
-            const mod = Math.floor(params.asmRGBTricksAmount / 2);
-            const new_r = (g ^ b) + mod;
-            const new_g = (r ^ b) + mod;
-            const new_b = (r ^ g) + mod;
-            r = Math.min(255, Math.max(0, new_r));
-            g = Math.min(255, Math.max(0, new_g));
-            b = Math.min(255, Math.max(0, new_b));
-        }
-
-        if (params.invert) {
-          r = 255 - r; g = 255 - g; b = 255 - b;
-        }
-
-        // --- 4. Gradient Map ---
-        if (params.gradientEnable) {
-          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          const [gr, gg, gb] = getGradientColor(lum, palette);
-          r = gr; g = gg; b = gb;
-        }
-
-        // --- 5. Pearlescent ---
-        if (params.pearlEnable) {
-            const angle = (Math.atan2(y - height/2, x - width/2) / Math.PI + 1) / 2;
-            const phue = (angle + this.time * 0.1) % 1;
-            const [pr, pg, pb] = hsvToRgb(phue, 0.4, 1);
-            r = Math.round(r * (1 - params.pearlIntensity) + pr * params.pearlIntensity);
-            g = Math.round(g * (1 - params.pearlIntensity) + pg * params.pearlIntensity);
-            b = Math.round(b * (1 - params.pearlIntensity) + pb * params.pearlIntensity);
-        }
-
-        // --- 6. VHS Codec & Noise ---
-        if (params.vhsCodecQuality < 1) {
-          const q = Math.max(1, Math.floor(params.vhsCodecQuality * 16));
-          const step = 256 / q;
-          r = Math.floor(r / step) * step;
-          g = Math.floor(g / step) * step;
-          b = Math.floor(b / step) * step;
-        }
-
-        const noiseAmount = params.noiseIntensity + (params.tapeEnable ? params.tapeNoise : 0);
-        if (noiseAmount > 0) {
-          const noise = (Math.random() - 0.5) * noiseAmount * 255;
-          r += noise; g += noise; b += noise;
-        }
-
-        // --- 7. Legacy Kirlian ---
-        if (params.kirlianIntensity > 0 && idx > 4) {
-          const diff = Math.abs(r - dst[idx-4]);
-          if (diff > 20) {
-            const aura = diff * params.kirlianIntensity;
-            r = Math.min(255, r + aura);
-          }
-        }
-
-        dst[idx] = r;
-        dst[idx+1] = g;
-        dst[idx+2] = b;
-        dst[idx+3] = a * params.globalIntensity * pulseAlpha;
+        const dIdx = (y * width + x) * 4;
+        
+        dst[dIdx] = srcData[sIdx];
+        dst[dIdx+1] = srcData[sIdx+1];
+        dst[dIdx+2] = srcData[sIdx+2];
+        dst[dIdx+3] = srcData[sIdx+3];
       }
     }
+    this.ctx.putImageData(tgtData, 0, 0);
+  }
 
-    this.ctx.putImageData(targetData, 0, 0);
+  private applyColor(params: FXParams) {
+    const lfoValue = getLFO(params.lfoShape, this.time, params.colorSpeed);
+    const totalHueShift = (params.hue / 360) + (lfoValue * params.hueShift / 360);
+    
+    if (totalHueShift === 0 && params.saturation === 1 && params.brightness === 1 && params.contrast === 1 && !params.invert && !params.asmHueRedEnable && !params.asmChanMultEnable && !params.asmRGBTricksEnable) {
+        return;
+    }
 
-    // --- 8. Displacements & Layers (Fast drawImage calls) ---
-    if (params.chanShift > 0 || params.tapeEnable) {
-      const shift = params.chanShift + (params.tapeEnable ? params.tapeBleed * 10 : 0);
-      this.layerCtx.clearRect(0, 0, width, height);
-      this.layerCtx.globalCompositeOperation = 'screen';
-      this.layerCtx.drawImage(this.canvas, shift, 0);
-      this.layerCtx.drawImage(this.canvas, -shift, 0);
-      this.layerCtx.globalCompositeOperation = 'source-over';
-      this.ctx.drawImage(this.layerCanvas, 0, 0);
+    const { width, height } = this.canvas;
+    const imageData = this.ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      
+      let r = data[i], g = data[i+1], b = data[i+2];
+
+      let [h, s, v] = rgbToHsv(r, g, b);
+      h = (h + totalHueShift + 1) % 1;
+      s = Math.max(0, Math.min(1, s * params.saturation));
+      v = v * params.brightness;
+      v = (v - 0.5) * params.contrast + 0.5;
+      v = Math.max(0, Math.min(1, v));
+      [r, g, b] = hsvToRgb(h, s, v);
+
+      if (params.asmHueRedEnable && params.asmHueRedAmount > 0) {
+          let [h_r, s_r, v_r] = rgbToHsv(r, g, b);
+          h_r = (h_r + (r / 255.0) * (params.asmHueRedAmount / 25.0)) % 1;
+          [r, g, b] = hsvToRgb(h_r, s_r, v_r);
+      }
+
+      if (params.asmChanMultEnable && params.asmChanMultAmount > 0) {
+          const rm = (r ^ g ^ g) % 256;
+          const gm = (r ^ g) % 256;
+          r = (r ^ rm) % 256;
+          g = (g ^ gm) % 256;
+      }
+
+      if (params.asmRGBTricksEnable && params.asmRGBTricksAmount > 0) {
+          const mod = Math.floor(params.asmRGBTricksAmount / 2);
+          const new_r = (g ^ b) + mod;
+          const new_g = (r ^ b) + mod;
+          const new_b = (r ^ g) + mod;
+          r = Math.min(255, Math.max(0, new_r));
+          g = Math.min(255, Math.max(0, new_g));
+          b = Math.min(255, Math.max(0, new_b));
+      }
+
+      if (params.invert) {
+        r = 255 - r; g = 255 - g; b = 255 - b;
+      }
+
+      data[i] = r; data[i+1] = g; data[i+2] = b;
     }
-    
-    if (params.glitchAmount > 0 && Math.random() > 0.9) {
-      const gy = Math.random() * height;
-      const gh = Math.random() * 50 * params.glitchSize;
-      const gx = (Math.random() - 0.5) * 100 * params.glitchAmount;
-      this.ctx.drawImage(this.canvas, 0, gy, width, gh, gx, gy, width, gh);
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyGradient(params: FXParams) {
+    const { width, height } = this.canvas;
+    const imageData = this.ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    const palette = GRADIENTS[params.gradientPalette] || GRADIENTS.magma;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      const lum = (0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]) / 255;
+      const [gr, gg, gb] = getGradientColor(lum, palette);
+      data[i] = gr; data[i+1] = gg; data[i+2] = gb;
     }
-    
-    if (params.auraEnable) {
-      this.applyAuraField(params);
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyPearl(params: FXParams) {
+    const { width, height } = this.canvas;
+    const imageData = this.ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if (data[i+3] === 0) continue;
+        
+        const angle = (Math.atan2(y - height/2, x - width/2) / Math.PI + 1) / 2;
+        const phue = (angle + this.time * 0.1) % 1;
+        const [pr, pg, pb] = hsvToRgb(phue, 0.4, 1);
+        
+        data[i] = Math.round(data[i] * (1 - params.pearlIntensity) + pr * params.pearlIntensity);
+        data[i+1] = Math.round(data[i+1] * (1 - params.pearlIntensity) + pg * params.pearlIntensity);
+        data[i+2] = Math.round(data[i+2] * (1 - params.pearlIntensity) + pb * params.pearlIntensity);
+      }
     }
+    this.ctx.putImageData(imageData, 0, 0);
+  }
+
+  private applyVHS(params: FXParams) {
+    const noiseAmount = params.noiseIntensity + (params.tapeEnable ? params.tapeNoise : 0);
+    if (params.vhsCodecQuality >= 1 && noiseAmount <= 0) return;
+
+    const { width, height } = this.canvas;
+    const imageData = this.ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    const q = Math.max(1, Math.floor(params.vhsCodecQuality * 16));
+    const step = 256 / q;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] === 0) continue;
+      
+      let r = data[i], g = data[i+1], b = data[i+2];
+
+      if (params.vhsCodecQuality < 1) {
+        r = Math.floor(r / step) * step;
+        g = Math.floor(g / step) * step;
+        b = Math.floor(b / step) * step;
+      }
+
+      if (noiseAmount > 0) {
+        const noise = (Math.random() - 0.5) * noiseAmount * 255;
+        r = Math.max(0, Math.min(255, r + noise));
+        g = Math.max(0, Math.min(255, g + noise));
+        b = Math.max(0, Math.min(255, b + noise));
+      }
+
+      data[i] = r; data[i+1] = g; data[i+2] = b;
+    }
+    this.ctx.putImageData(imageData, 0, 0);
   }
 
   private applySpectralBloom(params: FXParams) {
@@ -400,9 +470,9 @@ export class FXProcessor {
     const imageData = this.layerCtx.getImageData(0, 0, this.canvas.width, this.canvas.height);
     const data = imageData.data;
     for (let i = 0; i < data.length; i += 4) {
-       data[i] *= params.halationIntensity * 2;
-       data[i+1] *= params.halationIntensity * 0.5;
-       data[i+2] *= params.halationIntensity * 0.2;
+       data[i] = Math.min(255, data[i] + data[i] * params.halationIntensity * 2);
+       data[i+1] = Math.min(255, data[i+1] + data[i+1] * params.halationIntensity * 0.5);
+       data[i+2] = Math.min(255, data[i+2] + data[i+2] * params.halationIntensity * 0.2);
     }
     this.layerCtx.putImageData(imageData, 0, 0);
     this.compositeLayer(params.halationBlend, params.halationMask);
@@ -445,6 +515,43 @@ export class FXProcessor {
     this.ctx.drawImage(this.feedbackCanvas, 0, 0);
     this.ctx.globalAlpha = 1.0;
     this.ctx.globalCompositeOperation = 'source-over';
+  }
+
+  private applyDisplace(params: FXParams) {
+    const { width, height } = this.canvas;
+    let didDisplace = false;
+
+    if (params.chanShift > 0 || params.tapeEnable || (params.asmChanShiftEnable && params.asmChanShiftAmount > 0)) {
+      const shift = params.chanShift + (params.tapeEnable ? params.tapeBleed * 10 : 0) + (params.asmChanShiftEnable ? params.asmChanShiftAmount : 0);
+      this.layerCtx.clearRect(0, 0, width, height);
+      this.layerCtx.globalCompositeOperation = 'screen';
+      this.layerCtx.drawImage(this.canvas, shift, 0);
+      this.layerCtx.drawImage(this.canvas, -shift, 0);
+      this.layerCtx.globalCompositeOperation = 'source-over';
+      this.ctx.drawImage(this.layerCanvas, 0, 0);
+      didDisplace = true;
+    }
+    
+    if (params.glitchAmount > 0 && Math.random() > 0.9) {
+      const gy = Math.random() * height;
+      const gh = Math.random() * 50 * params.glitchSize;
+      const gx = (Math.random() - 0.5) * 100 * params.glitchAmount;
+      this.ctx.drawImage(this.canvas, 0, gy, width, gh, gx, gy, width, gh);
+      didDisplace = true;
+    }
+
+    if (params.kirlianIntensity > 0) {
+        const imageData = this.ctx.getImageData(0, 0, width, height);
+        const data = imageData.data;
+        for (let i = 4; i < data.length; i += 4) {
+          const diff = Math.abs(data[i] - data[i-4]);
+          if (diff > 20) {
+            const aura = diff * params.kirlianIntensity;
+            data[i] = Math.min(255, data[i] + aura);
+          }
+        }
+        this.ctx.putImageData(imageData, 0, 0);
+    }
   }
 
   private compositeLayer(blend: BlendMode, mask: MaskType) {

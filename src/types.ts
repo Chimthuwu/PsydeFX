@@ -10,6 +10,8 @@ export interface FXParams {
   // Global
   speed: number;
   globalIntensity: number;
+  renderScale: number;
+  effectOrder: string[];
 
   // Base Image Controls
   brightness: number;
