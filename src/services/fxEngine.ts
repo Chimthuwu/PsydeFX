@@ -107,6 +107,8 @@ export class FXProcessor {
   private tempCtx: CanvasRenderingContext2D;
   private feedbackCanvas: HTMLCanvasElement;
   private feedbackCtx: CanvasRenderingContext2D;
+  private prevFrameCanvas: HTMLCanvasElement;
+  private prevFrameCtx: CanvasRenderingContext2D;
   private sourceImage: HTMLImageElement | HTMLVideoElement | null = null;
   private time = 0;
   private currentScale = 1.0;
@@ -123,10 +125,13 @@ export class FXProcessor {
     
     this.feedbackCanvas = document.createElement('canvas');
     this.feedbackCtx = this.feedbackCanvas.getContext('2d', { willReadFrequently: true })!;
+    
+    this.prevFrameCanvas = document.createElement('canvas');
+    this.prevFrameCtx = this.prevFrameCanvas.getContext('2d', { willReadFrequently: true })!;
   }
 
   resize(width: number, height: number) {
-    [this.canvas, this.layerCanvas, this.tempCanvas, this.feedbackCanvas].forEach(c => {
+    [this.canvas, this.layerCanvas, this.tempCanvas, this.feedbackCanvas, this.prevFrameCanvas].forEach(c => {
       if (c.width !== width) c.width = width;
       if (c.height !== height) c.height = height;
     });
@@ -211,6 +216,23 @@ export class FXProcessor {
             this.ctx.drawImage(this.tempCanvas, 0, 0);
             this.ctx.globalAlpha = 1.0;
         }
+    }
+
+    // Temporal Bleed
+    if (params.bleedIntensity > 0) {
+      this.tempCtx.clearRect(0, 0, width, height);
+      this.tempCtx.drawImage(this.canvas, 0, 0);
+      
+      this.ctx.globalAlpha = params.bleedIntensity;
+      this.ctx.drawImage(this.prevFrameCanvas, 0, 0);
+      this.ctx.globalAlpha = 1.0;
+      
+      // Update prev frame with the blent result
+      this.prevFrameCtx.clearRect(0, 0, width, height);
+      this.prevFrameCtx.drawImage(this.canvas, 0, 0);
+    } else {
+      this.prevFrameCtx.clearRect(0, 0, width, height);
+      this.prevFrameCtx.drawImage(this.canvas, 0, 0);
     }
 
     return this.canvas;
@@ -381,9 +403,27 @@ export class FXProcessor {
         const i = (y * width + x) * 4;
         if (data[i+3] === 0) continue;
         
+        const lum = (0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]) / 255;
+        
+        // Base radial angle for iridescence
         const angle = (Math.atan2(y - height/2, x - width/2) / Math.PI + 1) / 2;
-        const phue = (angle + this.time * 0.1) % 1;
-        const [pr, pg, pb] = hsvToRgb(phue, 0.4, 1);
+        
+        // pearlChrome mixes luma-based hue shifting into the radial hue
+        const phue = (angle * (1 - params.pearlChrome) + lum * (params.pearlChrome * 3) + this.time * 0.2) % 1;
+        
+        // For chrome, we want non-linear metallic reflections (sine wave mapping on luma)
+        let v = lum;
+        if (params.pearlChrome > 0) {
+            // Creates dark bands in midtones to simulate metallic reflection
+            const reflection = Math.sin(lum * Math.PI * (1 + params.pearlChrome) - Math.PI / 2) * 0.5 + 0.5;
+            v = lum * (1 - params.pearlChrome) + reflection * params.pearlChrome;
+        }
+
+        // Increase saturation as it gets more chrome
+        const sat = 0.4 + params.pearlChrome * 0.6;
+        
+        // hsvToRgb expects v in 0..1, which it is, but it returns 0..255
+        const [pr, pg, pb] = hsvToRgb(phue, sat, v);
         
         data[i] = Math.round(data[i] * (1 - params.pearlIntensity) + pr * params.pearlIntensity);
         data[i+1] = Math.round(data[i+1] * (1 - params.pearlIntensity) + pg * params.pearlIntensity);
@@ -522,7 +562,13 @@ export class FXProcessor {
     let didDisplace = false;
 
     if (params.chanShift > 0 || params.tapeEnable || (params.asmChanShiftEnable && params.asmChanShiftAmount > 0)) {
-      const shift = params.chanShift + (params.tapeEnable ? params.tapeBleed * 10 : 0) + (params.asmChanShiftEnable ? params.asmChanShiftAmount : 0);
+      let baseShift = params.chanShift;
+      if (baseShift > 0) {
+        // Modulate slightly based on time so it feels alive
+        baseShift += Math.sin(this.time * 3) * (baseShift * 0.15);
+      }
+      const shift = baseShift + (params.tapeEnable ? params.tapeBleed * 10 : 0) + (params.asmChanShiftEnable ? params.asmChanShiftAmount : 0);
+      
       this.layerCtx.clearRect(0, 0, width, height);
       this.layerCtx.globalCompositeOperation = 'screen';
       this.layerCtx.drawImage(this.canvas, shift, 0);

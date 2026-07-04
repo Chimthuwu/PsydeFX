@@ -5,7 +5,7 @@ import {
   Sliders, Monitor, Cpu, Radio, AlignLeft, LayoutPanelLeft, Workflow, Wand2,
   Video, Palette, Contrast, Droplet, Wind, CassetteTape, Waves, Ghost
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, Reorder } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { PRESETS, DEFAULT_PARAMS, GRADIENTS } from "./constants";
@@ -296,8 +296,8 @@ export default function App() {
         setWebcamStream(stream);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.onloadedmetadata = () => {
-             videoRef.current?.play();
+          videoRef.current.onloadeddata = () => {
+             videoRef.current?.play().catch(e => console.error("Webcam play error", e));
              setImage(videoRef.current);
              setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
              setActivePreset("");
@@ -547,7 +547,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <video ref={videoRef} className="hidden" playsInline muted />
+      <video ref={videoRef} className="hidden" autoPlay playsInline muted />
 
       {/* Left Tool Rail - Presets */}
       <AnimatePresence initial={false}>
@@ -935,44 +935,28 @@ export default function App() {
                 onExpand={() => setExpandedId(expandedId === "order" ? null : "order")}
                 isDayMode={isDayMode}
               >
-                <div className="flex flex-col gap-2">
-                  {params.effectOrder.map((effect, idx) => (
-                    <div key={effect} className={cn(
-                      "flex items-center justify-between p-2 rounded-lg border text-xs font-bold uppercase tracking-widest",
-                      isDayMode ? "bg-white border-indigo-100 text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-100"
-                    )}>
+                <Reorder.Group 
+                  axis="y" 
+                  values={params.effectOrder} 
+                  onReorder={(newOrder) => setParams({ ...params, effectOrder: newOrder })} 
+                  className="flex flex-col gap-2"
+                >
+                  {params.effectOrder.map((effect) => (
+                    <Reorder.Item 
+                      key={effect} 
+                      value={effect} 
+                      className={cn(
+                        "flex items-center justify-between p-2 rounded-lg border text-xs font-bold uppercase tracking-widest cursor-grab active:cursor-grabbing",
+                        isDayMode ? "bg-white border-indigo-100 text-indigo-950" : "bg-fuchsia-950/40 border-fuchsia-500/20 text-fuchsia-100"
+                      )}
+                    >
                       <span>{effect.replace('bgRemove', 'Chroma').replace('warp', 'Liquify')}</span>
-                      <div className="flex gap-1">
-                        <button 
-                          disabled={idx === 0}
-                          onClick={() => {
-                            const newOrder = [...params.effectOrder];
-                            const temp = newOrder[idx];
-                            newOrder[idx] = newOrder[idx - 1];
-                            newOrder[idx - 1] = temp;
-                            setParams({ ...params, effectOrder: newOrder });
-                          }}
-                          className={cn("p-1 rounded opacity-50 hover:opacity-100 disabled:opacity-10", isDayMode ? "hover:bg-indigo-50" : "hover:bg-fuchsia-900")}
-                        >
-                          ↑
-                        </button>
-                        <button 
-                          disabled={idx === params.effectOrder.length - 1}
-                          onClick={() => {
-                            const newOrder = [...params.effectOrder];
-                            const temp = newOrder[idx];
-                            newOrder[idx] = newOrder[idx + 1];
-                            newOrder[idx + 1] = temp;
-                            setParams({ ...params, effectOrder: newOrder });
-                          }}
-                          className={cn("p-1 rounded opacity-50 hover:opacity-100 disabled:opacity-10", isDayMode ? "hover:bg-indigo-50" : "hover:bg-fuchsia-900")}
-                        >
-                          ↓
-                        </button>
+                      <div className="flex gap-1 opacity-50">
+                        <Workflow className="w-4 h-4" />
                       </div>
-                    </div>
+                    </Reorder.Item>
                   ))}
-                </div>
+                </Reorder.Group>
               </InspectorModule>
 
               <InspectorModule

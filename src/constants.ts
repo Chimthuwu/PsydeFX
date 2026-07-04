@@ -337,7 +337,7 @@ export const PRESETS: Preset[] = [
       chanShift: 2,
       warpType: 'ripple',
       warpIntensity: 15,
-      fadePulse: true,
+      fadePulse: false,
       bleedIntensity: 0.8,
       colorSpeed: 0.3,
       kirlianIntensity: 0.2,
