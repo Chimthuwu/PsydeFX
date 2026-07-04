@@ -638,7 +638,7 @@ export default function App() {
             )}
             style={{
               left: !isMobile && leftRailOpen ? 260 + 24 : 24,
-              aspectRatio: `${image.width} / ${image.height}`,
+              aspectRatio: `${'videoWidth' in image ? image.videoWidth : image.width} / ${'videoHeight' in image ? image.videoHeight : image.height}`,
               transition: 'left 0.3s ease-in-out, background-color 0.3s, border-color 0.3s'
             }}
           >
@@ -769,7 +769,7 @@ export default function App() {
                 isDayMode ? "bg-white/80 border-slate-200 text-slate-500" : "bg-black/20 border-white/10 text-slate-400 backdrop-blur-md"
               )}>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                {image.width} × {image.height}
+                {'videoWidth' in image ? image.videoWidth : image.width} × {'videoHeight' in image ? image.videoHeight : image.height}
               </div>
             )}
             <button

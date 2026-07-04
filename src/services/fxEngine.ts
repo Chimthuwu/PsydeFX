@@ -159,8 +159,8 @@ export class FXProcessor {
     
     // Scale optimization
     const targetScale = params.renderScale || 1.0;
-    const baseW = this.sourceImage.width;
-    const baseH = this.sourceImage.height;
+    const baseW = 'videoWidth' in this.sourceImage ? this.sourceImage.videoWidth : this.sourceImage.width;
+    const baseH = 'videoHeight' in this.sourceImage ? this.sourceImage.videoHeight : this.sourceImage.height;
     // Bound the max resolution based on scale
     const MAX_DIM = 1200;
     let w = baseW;
