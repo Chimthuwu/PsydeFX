@@ -66,14 +66,16 @@ function InspectorSlider({ label, value, paramKey, params, setParams, min, max, 
         {auto && (
           <motion.div
              className={cn("absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full pointer-events-none shadow-lg", isDayMode ? "bg-pink-500" : "bg-white")}
+             initial={{ 
+               left: `calc(${Math.max(0, percentage - (auto.depth / (max - min)) * 100)}%)`
+             }}
              animate={{ 
-               // This is a CSS approximation since the real math happens in the engine loop
-               left: `calc(${percentage}% + ${(auto.depth / (max - min)) * 100}%)`
+               left: `calc(${Math.min(100, percentage + (auto.depth / (max - min)) * 100)}%)`
              }}
              transition={{
-                duration: 1 / auto.speed,
+                duration: (1 / auto.speed) / 2, // Half cycle since it reverses
                 repeat: Infinity,
-                repeatType: auto.type === 'sine' || auto.type === 'triangle' ? 'reverse' : 'loop',
+                repeatType: (auto.type === 'sine' || auto.type === 'triangle') ? 'reverse' : 'loop',
                 ease: auto.type === 'sine' ? 'easeInOut' : 'linear'
              }}
           />
