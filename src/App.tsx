@@ -296,27 +296,36 @@ export default function App() {
         setWebcamStream(stream);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.onloadeddata = () => {
-             videoRef.current?.play().catch(e => console.error("Webcam play error", e));
-             setImage(videoRef.current);
-             setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
-             setActivePreset("");
-             
-             let w = videoRef.current!.videoWidth;
-             let h = videoRef.current!.videoHeight;
-             const MAX_DIM = 1200;
-             if (w > MAX_DIM || h > MAX_DIM) {
-               const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
-               w = Math.floor(w * ratio);
-               h = Math.floor(h * ratio);
+          
+          const handleReady = () => {
+             if (videoRef.current && videoRef.current.videoWidth > 0) {
+                 videoRef.current.play().catch(e => console.error("Webcam play error", e));
+                 setImage(videoRef.current);
+                 setParams({ ...DEFAULT_PARAMS, renderScale: params.renderScale, effectOrder: params.effectOrder });
+                 setActivePreset("");
+                 
+                 let w = videoRef.current.videoWidth;
+                 let h = videoRef.current.videoHeight;
+                 const MAX_DIM = 1200;
+                 if (w > MAX_DIM || h > MAX_DIM) {
+                   const ratio = Math.min(MAX_DIM / w, MAX_DIM / h);
+                   w = Math.floor(w * ratio);
+                   h = Math.floor(h * ratio);
+                 }
+                 if (canvasRef.current) {
+                    canvasRef.current.width = w;
+                    canvasRef.current.height = h;
+                 }
+                 fxProcessor.resize(w, h);
+                 fxProcessor.setSource(videoRef.current);
+                 
+                 videoRef.current.removeEventListener('loadeddata', handleReady);
+                 videoRef.current.removeEventListener('playing', handleReady);
              }
-             if (canvasRef.current) {
-                canvasRef.current.width = w;
-                canvasRef.current.height = h;
-             }
-             fxProcessor.resize(w, h);
-             fxProcessor.setSource(videoRef.current!);
           };
+
+          videoRef.current.addEventListener('loadeddata', handleReady);
+          videoRef.current.addEventListener('playing', handleReady);
         }
       } catch (err) {
         console.error("Error accessing webcam", err);
@@ -547,7 +556,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <video ref={videoRef} className="hidden" autoPlay playsInline muted />
+      <video ref={videoRef} style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }} autoPlay playsInline muted />
 
       {/* Left Tool Rail - Presets */}
       <AnimatePresence initial={false}>
