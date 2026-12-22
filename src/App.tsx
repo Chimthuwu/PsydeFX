@@ -11,6 +11,7 @@ import { twMerge } from "tailwind-merge";
 import { PRESETS, DEFAULT_PARAMS, GRADIENTS } from "./constants";
 import { FXParams, ExportSettings, ExportFormat, BlendMode, MaskType } from "./types";
 import { fxProcessor, FXProcessor } from "./services/fxEngine";
+import { LayerCompositor, type ArtworkLayer } from "./services/layerCompositor";
 import { videoExportService } from "./videoExportService";
 
 function cn(...inputs: ClassValue[]) {
@@ -256,7 +257,44 @@ function InspectorModule({
 export default function App() {
   const [image, setImage] = useState<HTMLImageElement | HTMLVideoElement | null>(null);
   const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
-  const [params, setParams] = useState<FXParams>(DEFAULT_PARAMS);
+  const [singleParams, setSingleParams] = useState<FXParams>(DEFAULT_PARAMS);
+  const [layers, setLayers] = useState<ArtworkLayer[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const selected = layers.find(l => l.id === selectedId);
+  const params = selected?.params ?? singleParams;
+  const setParams = (next: FXParams) => {
+    if (selected) setLayers(old => old.map(l => l.id === selected.id ? {...l, params: next} : l));
+    else setSingleParams(next);
+  };
+  const compositor = useRef<LayerCompositor | null>(null);
+  const [duration, setDuration] = useState(4);
+  const [exportFps, setExportFps] = useState(24);
+  const addLayers = async (files: FileList | null) => {
+    if (!files?.length) return;
+    try {
+      const added = await Promise.all(Array.from(files).map(async file => {
+        const url = URL.createObjectURL(file);
+        const source = new Image();
+        try { source.src = url; await source.decode(); }
+        finally { URL.revokeObjectURL(url); }
+        return {id: crypto.randomUUID(), name: file.name, source, visible: true, opacity: 1, params: structuredClone(DEFAULT_PARAMS)};
+      }));
+      const base = !layers.length && image instanceof HTMLImageElement
+        ? [{id: crypto.randomUUID(), name: 'Original', source: image, visible: true, opacity: 1, params: structuredClone(params)}] : layers;
+      setLayers([...base, ...added]);
+      setSelectedId(added[added.length - 1].id);
+      setImage(added[0].source);
+      setIsPlaying(true);
+      setActivePreset('');
+      stopWebcam();
+    } catch (error) { alert('Could not import image layers: ' + String(error)); }
+  };
+  const moveLayer = (id: string, delta: number) => setLayers(old => {
+    const i = old.findIndex(l => l.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= old.length) return old;
+    const next = [...old]; [next[i], next[j]] = [next[j], next[i]]; return next;
+  });
   const [isPlaying, setIsPlaying] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -359,7 +397,7 @@ export default function App() {
   const handleWebcamToggle = async () => {
     if (webcamStream) {
       stopWebcam();
-      setImage(null);
+      setImage(null); setLayers([]); setSelectedId(""); compositor.current = null;
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
@@ -448,7 +486,11 @@ export default function App() {
       if (isPlaying && image && canvasRef.current) {
         const elapsed = (time - startTimeRef.current) / 1000;
         
-        const resultCanvas = fxProcessor.process(params, elapsed);
+        if (layers.length) {
+          if (!compositor.current) compositor.current = new LayerCompositor(layers);
+          compositor.current.setLayers(layers);
+        }
+        const resultCanvas = layers.length ? compositor.current!.process(params, elapsed) : fxProcessor.process(params, elapsed);
         
         if (canvasRef.current.width !== resultCanvas.width)
           canvasRef.current.width = resultCanvas.width;
@@ -478,7 +520,7 @@ export default function App() {
       }
       requestRef.current = requestAnimationFrame(animate);
     },
-    [isPlaying, image, params]
+    [isPlaying, image, params, layers]
   );
 
   useEffect(() => {
@@ -508,6 +550,7 @@ export default function App() {
   }, [exporting, handleCancelExport]);
 
   const handleExport = async (format: ExportFormat) => {
+    const durationSetting = duration;
     if (!image) return;
     
     // Initialize AbortController
@@ -527,8 +570,8 @@ export default function App() {
       
       const isGif = format === 'gif';
       
-      let duration = 4;
-      let fps = isGif ? (gifQuality === 'low' ? 12 : gifQuality === 'medium' ? 15 : gifQuality === 'high' ? 18 : 24) : 24;
+      let duration = Math.max(0.5, Math.min(30, Number.isFinite(durationSetting) ? durationSetting : 4));
+      let fps = Math.max(1, Math.min(60, Math.round(exportFps || 24)));
       
       // Limit to max 200 frames for GIF
       if (isGif && (duration * fps) > 200) {
@@ -548,8 +591,8 @@ export default function App() {
       const exportProcessor = new FXProcessor();
       exportProcessor.setSource(image);
       const blob = await videoExportService.export(
-        exportProcessor,
-        params,
+        layers.length ? new LayerCompositor(layers.map(l => ({...l, params: structuredClone(l.params)}))) : exportProcessor,
+        structuredClone(params),
         settings,
         (p) => {
           setExportProgress(p);
@@ -674,6 +717,24 @@ export default function App() {
 
             {/* Presets List */}
             <div className="flex-1 overflow-y-auto p-3 space-y-6">
+              <section className="space-y-2 text-xs">
+                <h2 className="font-bold uppercase tracking-widest">Layers (bottom to top)</h2>
+                <label className="block cursor-pointer border rounded-lg p-2">+ Add image layers<input type="file" accept="image/*" multiple className="hidden" onChange={e => { void addLayers(e.target.files); e.target.value = ''; }} /></label>
+                {layers.map(l => <div key={l.id} className={cn("border rounded-lg p-2 space-y-1", selectedId === l.id && "border-cyan-400")}>
+                  <button className="w-full text-left truncate font-bold" onClick={() => {setSelectedId(l.id); setActivePreset('');}}>{l.name}</button>
+                  <input aria-label="Layer name" className="w-full bg-transparent border rounded" value={l.name} onChange={e => setLayers(old => old.map(x => x.id === l.id ? {...x, name:e.target.value} : x))}/>
+                  <div className="flex gap-2 items-center">
+                    <input aria-label="Layer visibility" type="checkbox" checked={l.visible} onChange={e => setLayers(old => old.map(x => x.id === l.id ? {...x, visible:e.target.checked} : x))}/>
+                    <button title="Move down" onClick={() => moveLayer(l.id,-1)}>↓</button>
+                    <button title="Move up" onClick={() => moveLayer(l.id,1)}>↑</button>
+                    <button onClick={() => { const id = crypto.randomUUID(); setLayers(old => [...old,{...l,id,name:l.name+' copy',params:structuredClone(l.params)}]);setSelectedId(id); }}>Copy</button>
+                    <button disabled={layers.length === 1} onClick={() => { const next=layers.filter(x=>x.id!==l.id);setLayers(next);if(selectedId===l.id)setSelectedId(next[0]?.id || ''); }}>Delete</button>
+                  </div>
+                  <label>Opacity <input type="range" min="0" max="1" step="0.01" value={l.opacity} onChange={e => setLayers(old => old.map(x => x.id === l.id ? {...x, opacity:Number(e.target.value)} : x))}/></label>
+                </div>)}
+                <label className="block">Duration (s) <input className="w-16 bg-transparent border" type="number" min="0.5" max="30" step="0.5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
+                <label className="block">FPS <input className="w-16 bg-transparent border" type="number" min="1" max="60" value={exportFps} onChange={e=>setExportFps(Number(e.target.value))}/></label>
+              </section>
               <div>
                 <div className="px-5 mb-4 mt-2">
                   <span className={cn(
@@ -798,7 +859,8 @@ export default function App() {
                     type="file"
                     className="hidden"
                     accept="image/*"
-                    onChange={handleUpload}
+                    multiple
+                    onChange={(e) => e.target.files && e.target.files.length > 1 ? void addLayers(e.target.files) : handleUpload(e)}
                   />
                   <div className={cn(
                     "w-20 h-20 rounded-[2rem] flex items-center justify-center mb-6 transition-all duration-500 group-hover:-translate-y-2 group-hover:scale-110 shadow-lg",
@@ -845,7 +907,7 @@ export default function App() {
                     isDayMode ? "border-white/60 kawaii-shadow bg-white/40" : "border-fuchsia-500/30 synthwave-shadow bg-fuchsia-950/20"
                   )}
                 >
-                  <canvas ref={canvasRef} className="w-full h-full block object-contain" />
+                  <canvas ref={canvasRef} className="w-full h-full block object-contain" style={{backgroundImage:"conic-gradient(#777 25%, #aaa 0 50%, #777 0 75%, #aaa 0)",backgroundSize:"20px 20px"}} />
                 </div>
                 
                 {/* Play controls float below canvas */}
