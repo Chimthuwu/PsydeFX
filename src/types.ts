@@ -20,6 +20,15 @@ export interface FXParams {
   renderScale: number;
   effectOrder: string[];
 
+  // Additional visual FX
+  blurRadius?: number;
+  pixelSize?: number;
+  solarize?: number;
+  posterize?: number;
+  redGain?: number;
+  greenGain?: number;
+  blueGain?: number;
+  layerAlpha?: number;
   // Base Image Controls
   brightness: number;
   contrast: number;
