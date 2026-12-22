@@ -8,6 +8,14 @@ import { Preset, FXParams } from './types';
 export const DEFAULT_PARAMS: FXParams = {
   // Global
   automations: {},
+  blurRadius: 0,
+  pixelSize: 1,
+  solarize: 0,
+  posterize: 0,
+  redGain: 1,
+  greenGain: 1,
+  blueGain: 1,
+  layerAlpha: 1,
   speed: 1.0,
   globalIntensity: 1.0,
   renderScale: 1.0,
