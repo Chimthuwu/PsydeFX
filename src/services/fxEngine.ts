@@ -102,7 +102,7 @@ export function evaluateAutomation(params: FXParams, time: number): FXParams {
   const result = { ...params };
   for (const [key, auto] of Object.entries(params.automations || {})) {
     const k = key as keyof FXParams;
-    const base = params[k];
+    const base = params[k] ?? ({blurRadius:0,pixelSize:1,solarize:0,posterize:0,redGain:1,greenGain:1,blueGain:1,layerAlpha:1} as Record<string,number>)[key];
     if (typeof base !== 'number') continue;
     const value = base + getLFO(auto.type, time, auto.speed) * auto.depth;
     Object.assign(result, { [key]: key === 'hue' ? ((value % 360) + 360) % 360 : value });
@@ -217,10 +217,11 @@ export class FXProcessor {
         }
     }
 
+    this.applyExtraFX(params);
     // Apply global intensity/pulse at the very end
-    if (params.fadePulse || params.globalIntensity !== 1.0) {
+    if (params.fadePulse || params.globalIntensity !== 1.0 || (params.layerAlpha ?? 1) !== 1) {
         const pulseAlpha = params.fadePulse ? (Math.sin(this.time * 2) * 0.5 + 0.5) : 1.0;
-        const finalAlpha = params.globalIntensity * pulseAlpha;
+        const finalAlpha = Math.max(0, Math.min(1, params.globalIntensity * pulseAlpha * (params.layerAlpha ?? 1)));
         if (finalAlpha !== 1.0) {
             this.tempCtx.clearRect(0, 0, width, height);
             this.tempCtx.drawImage(this.canvas, 0, 0);
@@ -249,6 +250,45 @@ export class FXProcessor {
     }
 
     return this.canvas;
+  }
+
+  private applyExtraFX(p: FXParams) {
+    const {width:w,height:h} = this.canvas;
+    const clamp = (v:number,min:number,max:number) => Math.max(min,Math.min(max,v));
+    const pixel = Math.round(clamp(p.pixelSize ?? 1,1,64));
+    const blur = clamp(p.blurRadius ?? 0,0,30);
+    if (pixel > 1 || blur > 0) {
+      this.tempCtx.clearRect(0,0,w,h);
+      this.tempCtx.drawImage(this.canvas,0,0);
+      this.ctx.save();
+      this.ctx.clearRect(0,0,w,h);
+      if (pixel > 1) {
+        const sw=Math.max(1,Math.ceil(w/pixel)), sh=Math.max(1,Math.ceil(h/pixel));
+        this.layerCtx.clearRect(0,0,w,h);
+        this.layerCtx.drawImage(this.tempCanvas,0,0,sw,sh);
+        this.ctx.imageSmoothingEnabled=false;
+        this.ctx.filter=blur>0 ? 'blur('+blur+'px)' : 'none';
+        this.ctx.drawImage(this.layerCanvas,0,0,sw,sh,0,0,w,h);
+      } else {
+        this.ctx.filter='blur('+blur+'px)';
+        this.ctx.drawImage(this.tempCanvas,0,0);
+      }
+      this.ctx.restore();
+    }
+    const solar=clamp(p.solarize ?? 0,0,1), levels=Math.round(clamp(p.posterize ?? 0,0,32));
+    const gains=[p.redGain ?? 1,p.greenGain ?? 1,p.blueGain ?? 1].map(v=>clamp(v,0,2));
+    if (!solar && levels<2 && gains.every(v=>v===1)) return;
+    const img=this.ctx.getImageData(0,0,w,h), d=img.data;
+    for(let i=0;i<d.length;i+=4) {
+      if (!d[i+3]) continue;
+      for(let c=0;c<3;c++) {
+        let v=clamp(d[i+c]*gains[c],0,255);
+        if(solar && v>255*(1-solar)) v=255-v;
+        if(levels>=2) v=Math.round(v*(levels-1)/255)*255/(levels-1);
+        d[i+c]=v;
+      }
+    }
+    this.ctx.putImageData(img,0,0);
   }
 
   // --- Modular Passes ---
