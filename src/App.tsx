@@ -367,6 +367,12 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pipCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [inspectorTab, setInspectorTab] = useState('adjustments');
+  const [leftTab, setLeftTab] = useState('layers');
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({x:0,y:0});
+  const dragOrigin = useRef<{x:number,y:number,px:number,py:number}|null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const requestRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(performance.now());
@@ -651,7 +657,7 @@ export default function App() {
     >
       {/* Floating PIP Window */}
       <AnimatePresence>
-        {image && (leftRailOpen || rightRailOpen) && (
+        {false && image && (leftRailOpen || rightRailOpen) && (
           <motion.div
             drag
             dragMomentum={false}
@@ -705,19 +711,15 @@ export default function App() {
                   "w-32 h-10 rounded-xl flex items-center justify-center overflow-hidden relative group cursor-pointer transition-all hover:scale-105 active:scale-95",
                   isDayMode ? "bg-white/40" : "bg-transparent"
                 )}>
-                  <img 
-                    src="https://i.ibb.co/S4tYd0jW/Full-Logo.png" 
-                    alt="PsydeFX Logo" 
-                    className="w-full h-full object-contain"
-                    referrerPolicy="no-referrer"
-                  />
+                  <span className="font-black tracking-widest text-lg">PSYDEFX</span>
                 </div>
               </div>
             </div>
 
             {/* Presets List */}
             <div className="flex-1 overflow-y-auto p-3 space-y-6">
-              <section className="space-y-2 text-xs">
+              <div className="flex gap-2 text-xs font-bold">{["layers","presets"].map(t=><button key={t} onClick={()=>setLeftTab(t)} className={cn("flex-1 p-2 border rounded",leftTab===t && "border-cyan-400 text-cyan-400")}>{t.toUpperCase()}</button>)}</div>
+              <section hidden={leftTab !== "layers"} className="space-y-2 text-xs">
                 <h2 className="font-bold uppercase tracking-widest">Layers (bottom to top)</h2>
                 <label className="block cursor-pointer border rounded-lg p-2">+ Add image layers<input type="file" accept="image/*" multiple className="hidden" onChange={e => { void addLayers(e.target.files); e.target.value = ''; }} /></label>
                 {layers.map(l => <div key={l.id} className={cn("border rounded-lg p-2 space-y-1", selectedId === l.id && "border-cyan-400")}>
@@ -735,7 +737,7 @@ export default function App() {
                 <label className="block">Duration (s) <input className="w-16 bg-transparent border" type="number" min="0.5" max="30" step="0.5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
                 <label className="block">FPS <input className="w-16 bg-transparent border" type="number" min="1" max="60" value={exportFps} onChange={e=>setExportFps(Number(e.target.value))}/></label>
               </section>
-              <div>
+              <div hidden={leftTab !== "presets"}>
                 <div className="px-5 mb-4 mt-2">
                   <span className={cn(
                     "text-xs uppercase tracking-widest font-black opacity-60",
@@ -902,14 +904,22 @@ export default function App() {
               >
                 <div
                   ref={containerRef}
+                  onWheel={e=>setZoom(z=>Math.max(0.1,Math.min(16,z*Math.exp(-e.deltaY*0.001))))}
+                  onPointerDown={e=>{if(e.button!==0)return;dragOrigin.current={x:e.clientX,y:e.clientY,px:pan.x,py:pan.y};e.currentTarget.setPointerCapture(e.pointerId);}}
+                  onPointerMove={e=>{const d=dragOrigin.current;if(d)setPan({x:d.px+e.clientX-d.x,y:d.py+e.clientY-d.y});}}
+                  onPointerUp={()=>{dragOrigin.current=null;}}
+                  onPointerCancel={()=>{dragOrigin.current=null;}}
                   className={cn(
                     "relative overflow-hidden flex items-center justify-center w-full h-full shrink-1 transition-all border-4 rounded-[2rem]",
                     isDayMode ? "border-white/60 kawaii-shadow bg-white/40" : "border-fuchsia-500/30 synthwave-shadow bg-fuchsia-950/20"
                   )}
                 >
-                  <canvas ref={canvasRef} className="w-full h-full block object-contain" style={{backgroundImage:"conic-gradient(#777 25%, #aaa 0 50%, #777 0 75%, #aaa 0)",backgroundSize:"20px 20px"}} />
+                  <canvas ref={canvasRef} className="max-w-full max-h-full block object-contain pointer-events-none" style={{transform:`translate(${pan.x}px,${pan.y}px) scale(${zoom})`,backgroundImage:"conic-gradient(#777 25%, #aaa 0 50%, #777 0 75%, #aaa 0)",backgroundSize:"20px 20px"}} />
                 </div>
                 
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-3 items-center rounded-lg bg-black/70 text-white px-3 py-2 text-xs">
+                  <button onClick={()=>setZoom(z=>Math.max(.1,z/1.25))}>−</button><span>{Math.round(zoom*100)}% fit</span><button onClick={()=>setZoom(z=>Math.min(16,z*1.25))}>+</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0});}}>Fit</button>
+                </div>
                 {/* Play controls float below canvas */}
                 <div className={cn(
                   "absolute bottom-6 flex items-center gap-3 p-2 rounded-full shadow-2xl border-2 backdrop-blur-xl",
@@ -1061,17 +1071,19 @@ export default function App() {
               </button>
             </div>
 
+            <div className="flex gap-1 p-2 border-b text-xs">{["adjustments","effects","settings"].map(t=><button key={t} onClick={()=>setInspectorTab(t)} className={cn("flex-1 rounded p-2 capitalize",inspectorTab===t && "bg-cyan-500/20 text-cyan-400")}>{t}</button>)}</div>
+            <div className="px-3 py-2 text-xs opacity-70">{selected?.name ?? "Current image"}</div>
             {/* Modules */}
             <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
               
-              <div className="p-4 pt-6">
+<div hidden={inspectorTab !== "settings"}>              <div className="p-4 pt-6">
                 <InspectorSlider
                    label="Render Scale (Performance)" value={params.renderScale} paramKey="renderScale" params={params} setParams={setParams} min={0.1} max={1} step={0.05}
                    onChange={(v: number) => setParams({ ...params, renderScale: v })} isDayMode={isDayMode}
                 />
               </div>
 
-              <InspectorModule
+</div><div hidden={inspectorTab !== "effects"}>              <InspectorModule
                 icon={Workflow}
                 label="Effect Chain Order"
                 active={true}
@@ -1104,7 +1116,7 @@ export default function App() {
                 </Reorder.Group>
               </InspectorModule>
 
-              <InspectorModule
+</div><div hidden={inspectorTab !== "adjustments"}>              <InspectorModule
                 icon={Contrast}
                 label="Base Image"
                 active={params.brightness !== 1 || params.contrast !== 1 || params.saturation !== 1 || params.hue !== 0}
@@ -1138,7 +1150,7 @@ export default function App() {
                 <InspectorSlider label="Opacity" value={params.layerAlpha ?? 1} paramKey="layerAlpha" params={params} setParams={setParams} min={0} max={1} step={0.01} onChange={(v:number)=>setParams({...params,layerAlpha:v})} isDayMode={isDayMode}/>
               </InspectorModule>
 
-              <InspectorModule
+</div><div hidden={inspectorTab !== "effects"}>              <InspectorModule
                 icon={Sparkles}
                 label="Spectral Bloom"
                 active={params.bloomEnable}
@@ -1588,7 +1600,7 @@ export default function App() {
                  </div>
               </InspectorModule>
 
-              <div className="p-4 pt-8">
+</div>              <div hidden={inspectorTab !== "settings"} className="p-4 pt-8">
                 <InspectorSlider label="Engine Ceiling (Safety)" value={params.globalIntensity} paramKey="globalIntensity" params={params} setParams={setParams} min={0.2} max={1}
                    onChange={(v: number) => setParams({ ...params, globalIntensity: v })} isDayMode={isDayMode}
                 />
