@@ -1127,6 +1127,17 @@ export default function App() {
                  />
               </InspectorModule>
 
+              <InspectorModule icon={Contrast} label="Extra FX / Blur & Colour" active={true} onToggle={() => setParams({...params, blurRadius:0,pixelSize:1,solarize:0,posterize:0,redGain:1,greenGain:1,blueGain:1,layerAlpha:1})} expanded={expandedId === "extraFX"} onExpand={() => setExpandedId(expandedId === "extraFX" ? null : "extraFX")} isDayMode={isDayMode}>
+                <InspectorSlider label="Gaussian Blur" value={params.blurRadius ?? 0} paramKey="blurRadius" params={params} setParams={setParams} min={0} max={30} step={0.01} onChange={(v:number)=>setParams({...params,blurRadius:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Pixelation" value={params.pixelSize ?? 1} paramKey="pixelSize" params={params} setParams={setParams} min={1} max={64} step={1} onChange={(v:number)=>setParams({...params,pixelSize:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Solarisation" value={params.solarize ?? 0} paramKey="solarize" params={params} setParams={setParams} min={0} max={1} step={0.01} onChange={(v:number)=>setParams({...params,solarize:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Colour Quantisation" value={params.posterize ?? 0} paramKey="posterize" params={params} setParams={setParams} min={0} max={32} step={1} onChange={(v:number)=>setParams({...params,posterize:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Red Gain" value={params.redGain ?? 1} paramKey="redGain" params={params} setParams={setParams} min={0} max={2} step={0.01} onChange={(v:number)=>setParams({...params,redGain:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Green Gain" value={params.greenGain ?? 1} paramKey="greenGain" params={params} setParams={setParams} min={0} max={2} step={0.01} onChange={(v:number)=>setParams({...params,greenGain:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Blue Gain" value={params.blueGain ?? 1} paramKey="blueGain" params={params} setParams={setParams} min={0} max={2} step={0.01} onChange={(v:number)=>setParams({...params,blueGain:v})} isDayMode={isDayMode}/>
+                <InspectorSlider label="Opacity" value={params.layerAlpha ?? 1} paramKey="layerAlpha" params={params} setParams={setParams} min={0} max={1} step={0.01} onChange={(v:number)=>setParams({...params,layerAlpha:v})} isDayMode={isDayMode}/>
+              </InspectorModule>
+
               <InspectorModule
                 icon={Sparkles}
                 label="Spectral Bloom"
