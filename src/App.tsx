@@ -10,7 +10,7 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { PRESETS, DEFAULT_PARAMS, GRADIENTS } from "./constants";
 import { FXParams, ExportSettings, ExportFormat, BlendMode, MaskType } from "./types";
-import { fxProcessor } from "./services/fxEngine";
+import { fxProcessor, FXProcessor } from "./services/fxEngine";
 import { videoExportService } from "./videoExportService";
 
 function cn(...inputs: ClassValue[]) {
@@ -448,26 +448,7 @@ export default function App() {
       if (isPlaying && image && canvasRef.current) {
         const elapsed = (time - startTimeRef.current) / 1000;
         
-        // Apply automations dynamically
-        let renderParams = params;
-        if (params.automations && Object.keys(params.automations).length > 0) {
-          renderParams = { ...params };
-          for (const [key, autoRaw] of Object.entries(params.automations)) {
-             const auto = autoRaw as any;
-             let lfo = 0;
-             const phase = elapsed * auto.speed * Math.PI * 2;
-             switch(auto.type) {
-               case 'sine': lfo = Math.sin(phase); break;
-               case 'triangle': lfo = Math.abs((phase / Math.PI) % 2 - 1) * 2 - 1; break;
-               case 'square': lfo = Math.sin(phase) > 0 ? 1 : -1; break;
-               case 'saw': lfo = (phase / Math.PI) % 2 - 1; break;
-             }
-             const baseValue = Number(params[key as keyof FXParams]) || 0;
-             (renderParams as any)[key] = baseValue + lfo * auto.depth;
-          }
-        }
-
-        const resultCanvas = fxProcessor.process(renderParams, elapsed);
+        const resultCanvas = fxProcessor.process(params, elapsed);
         
         if (canvasRef.current.width !== resultCanvas.width)
           canvasRef.current.width = resultCanvas.width;
@@ -564,8 +545,10 @@ export default function App() {
         gifDither: gifQuality === 'none' ? 'sierra2' : (gifQuality === 'low' ? 'bayer' : 'sierra2'),
       };
 
+      const exportProcessor = new FXProcessor();
+      exportProcessor.setSource(image);
       const blob = await videoExportService.export(
-        fxProcessor,
+        exportProcessor,
         params,
         settings,
         (p) => {
