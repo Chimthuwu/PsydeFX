@@ -25,7 +25,7 @@ export class VideoExportService {
   }
 
   async export(
-    processor: FXProcessor,
+    processor: Pick<FXProcessor, 'process'>,
     params: FXParams,
     settings: ExportSettings,
     onProgress: (progress: number) => void,
@@ -119,7 +119,7 @@ export class VideoExportService {
     }
     await this.ffmpeg.deleteFile(outputName);
 
-    return new Blob([(data as Uint8Array).buffer], { type: `video/${settings.format === 'gif' ? 'gif' : 'mp4'}` });
+    return new Blob([(data as Uint8Array).buffer], { type: settings.format === 'gif' ? 'image/gif' : 'video/mp4' });
   }
 }
 
