@@ -98,6 +98,18 @@ function getLFO(shape: string, time: number, freq: number) {
 /**
  * Main FX Processor context
  */
+export function evaluateAutomation(params: FXParams, time: number): FXParams {
+  const result = { ...params };
+  for (const [key, auto] of Object.entries(params.automations || {})) {
+    const k = key as keyof FXParams;
+    const base = params[k];
+    if (typeof base !== 'number') continue;
+    const value = base + getLFO(auto.type, time, auto.speed) * auto.depth;
+    Object.assign(result, { [key]: key === 'hue' ? ((value % 360) + 360) % 360 : value });
+  }
+  return result;
+}
+
 export class FXProcessor {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -156,6 +168,7 @@ export class FXProcessor {
   process(params: FXParams, time: number): HTMLCanvasElement {
     if (!this.sourceImage) return this.canvas;
     this.time = time;
+    params = evaluateAutomation(params, time);
     
     // Scale optimization
     const targetScale = params.renderScale || 1.0;
@@ -339,7 +352,7 @@ export class FXProcessor {
       let r = data[i], g = data[i+1], b = data[i+2];
 
       let [h, s, v] = rgbToHsv(r, g, b);
-      h = (h + totalHueShift + 1) % 1;
+      h = ((h + totalHueShift) % 1 + 1) % 1;
       s = Math.max(0, Math.min(1, s * params.saturation));
       v = v * params.brightness;
       v = (v - 0.5) * params.contrast + 0.5;
